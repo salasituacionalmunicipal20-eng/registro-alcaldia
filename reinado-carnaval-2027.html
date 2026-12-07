@@ -11,8 +11,8 @@
   <meta property="og:url" content="https://salasituacional.alcaldiadecharallave.com/reinado-carnaval-2027.html">
   <title>Inscripción al Reinado de Carnaval 2027 | Alcaldía de Cristóbal Rojas</title>
   <link rel="stylesheet" href="sala-estilo.css?v=20261207">
-  <link rel="stylesheet" href="reinado-carnaval-2027.css?v=20261207-carnaval">
-  <script type="module" src="reinado-carnaval-formulario.mjs"></script>
+  <link rel="stylesheet" href="reinado-carnaval-2027.css?v=20261207-perfil">
+  <script type="module" src="reinado-carnaval-formulario.mjs?v=20261207-perfil"></script>
 </head>
 <body>
   <header class="cabecera">
@@ -40,8 +40,29 @@
             <label for="comunidad">Comunidad</label>
             <select id="comunidad" name="comunidad" required><option value="">Selecciona tu comunidad</option></select>
           </div>
+          <label class="ancho">Foto de la candidata
+            <input id="foto-candidata" name="foto" type="file" accept="image/*" aria-describedby="foto-ayuda foto-estado" required>
+          </label>
+          <p class="nota ancho ayuda-perfil" id="foto-ayuda">Puedes seleccionar una foto de la galería o tomarla con el teléfono.</p>
+          <p class="ancho ayuda-perfil" id="foto-estado" role="status" hidden></p>
+          <img id="foto-previa" class="foto-previa ancho" alt="Vista previa de la foto de la candidata" hidden>
         </div>
       </fieldset>
+      <fieldset>
+        <legend>Redes sociales de la candidata</legend>
+        <p class="nota">Agrega al menos un perfil.</p>
+        <div id="redes"></div>
+        <button type="button" id="agregar-red">Agregar otra red</button>
+      </fieldset>
+      <template id="red-social">
+        <div class="campos red-social">
+          <label>Red social<select required></select></label>
+          <label>Usuario o enlace
+            <input type="text" autocapitalize="none" spellcheck="false" maxlength="300" placeholder="@usuario o enlace del perfil" required>
+          </label>
+          <button class="quitar-red" type="button">Quitar este perfil</button>
+        </div>
+      </template>
       <fieldset>
         <legend>Datos del representante</legend>
         <div class="campos">

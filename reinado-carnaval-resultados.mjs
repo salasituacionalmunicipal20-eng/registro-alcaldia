@@ -1,17 +1,43 @@
-import {db, ref, onValue, set, sesion, administrador} from './formularios-firebase.js';
-import {NODO, aCsv, columnas, diaMunicipal, filtrar} from './reinado-carnaval-datos.mjs';
+import {db, ref, get, onValue, set, sesion, administrador} from './formularios-firebase.js';
+import {NODO, aCsv, columnas, diaMunicipal, filtrar, urlFoto} from './reinado-carnaval-datos.mjs?v=20261207-perfil';
 
 const $ = id => document.getElementById(id);
 const estado = $('estado');
 const panel = $('panel');
 const control = $('cambiar-estado');
 const apertura = ref(db, `${NODO}/abierta`);
+const dialogoFoto = $('dialogo-foto');
+const foto = $('foto-inscrita');
+const estadoFoto = $('estado-foto');
 let registros = [];
 let visibles = [];
 let conectado = false;
 let cargado = false;
 let abierta = null;
 let guardandoEstado = false;
+let consultaFoto = 0;
+
+async function verFoto(id) {
+  const indice = ++consultaFoto;
+  foto.hidden = true;
+  estadoFoto.textContent = 'Cargando la foto…';
+  dialogoFoto.showModal();
+  try {
+    const datos = (await get(ref(db, `${NODO}/fotos/${id}`))).val();
+    if (indice !== consultaFoto) return;
+    foto.src = urlFoto(datos);
+    foto.hidden = false;
+    estadoFoto.textContent = '';
+  } catch {
+    if (indice === consultaFoto) estadoFoto.textContent = 'No se pudo cargar la foto. Vuelve a intentarlo.';
+  }
+}
+
+dialogoFoto.addEventListener('close', () => {
+  consultaFoto++;
+  foto.hidden = true;
+  foto.removeAttribute('src');
+});
 
 function pintarControl() {
   control.disabled = !conectado || abierta === null || guardandoEstado;
@@ -43,7 +69,7 @@ function pintar() {
   if (!visibles.length) {
     const fila = document.createElement('tr');
     const celda = fila.insertCell();
-    celda.colSpan = 10;
+    celda.colSpan = 12;
     celda.className = 'vacio';
     celda.textContent = registros.length ? 'No hay coincidencias con esos filtros.' : 'Aún no hay inscripciones.';
     filas.replaceChildren(fila);
@@ -53,6 +79,17 @@ function pintar() {
   for (const registro of visibles) {
     const fila = document.createElement('tr');
     for (const valor of columnas(registro)) fila.insertCell().textContent = valor;
+    const celdaFoto = fila.insertCell();
+    if (registro.tiene_foto) {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.textContent = 'Ver foto';
+      boton.setAttribute('aria-label', 'Ver foto de ' + registro.candidata.nombre);
+      boton.addEventListener('click', () => verFoto(registro.id));
+      celdaFoto.append(boton);
+    } else {
+      celdaFoto.textContent = 'Sin foto';
+    }
     nuevas.append(fila);
   }
   filas.replaceChildren(nuevas);
@@ -97,6 +134,7 @@ $('exportar').addEventListener('click', () => {
 
 function sinAcceso(texto) {
   panel.hidden = true;
+  if (dialogoFoto.open) dialogoFoto.close();
   registros = [];
   visibles = [];
   $('filas').replaceChildren();
@@ -125,7 +163,8 @@ try {
       pintarControl();
     });
     onValue(ref(db, `${NODO}/inscripciones`), s => {
-      registros = Object.values(s.val() || {}).sort((a, b) => b.creado_en - a.creado_en);
+      registros = Object.entries(s.val() || {}).map(([id, r]) => ({...r, id}))
+        .sort((a, b) => b.creado_en - a.creado_en);
       cargado = true;
       pintar();
       actualizarEstado();

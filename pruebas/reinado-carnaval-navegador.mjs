@@ -22,7 +22,8 @@ const firebase = `
   };
   export const sesion = async () => location.search ? {rol:'admin'} : null;
   export const administrador = async usuario => usuario?.rol === 'admin';
-  export const push = ruta => ruta + '/id-de-prueba';
+  export const push = () => ({key:'id-de-prueba'});
+  export const update = (ruta,valores) => api(ruta,valores);
   export const set = (ruta,valor) => api(ruta,valor);
   export const serverTimestamp = () => Date.now();
   export function onValue(ruta, cambio) {
@@ -48,7 +49,12 @@ try {
       const ruta = url.searchParams.get('ruta');
       if (request.request().method() === 'PUT') {
         const valor = request.request().postDataJSON();
-        if (ruta.startsWith(registro + '/')) datos[registro][ruta.split('/').at(-1)] = valor;
+        if (ruta === NODO) {
+          for (const [destino, contenido] of Object.entries(valor)) {
+            if (destino.startsWith('inscripciones/')) datos[registro][destino.split('/')[1]] = contenido;
+            else datos[`${NODO}/${destino}`] = contenido;
+          }
+        }
         else datos[ruta] = valor;
       }
       return request.fulfill({json: datos[ruta] ?? null});
@@ -74,11 +80,30 @@ try {
   for (const [nombre, valor] of Object.entries(datosFormulario)) await publico.locator(`[name="${nombre}"]`).fill(valor);
   await publico.getByLabel('Comunidad', {exact:true}).selectOption('comunidad_prueba');
   assert.match(await publico.locator('#edad').textContent(), /^\d+ años$/);
+  const foto = publico.locator('#foto-candidata');
+  const red = publico.locator('#redes .red-social').first();
+  const valida = () => publico.locator('#formulario').evaluate(f => f.checkValidity());
+  assert.equal(await valida(), false);
+  await red.locator('select').selectOption('Instagram');
+  await red.locator('input').fill('@candidata.prueba');
+  assert.equal(await valida(), false, 'La foto es obligatoria aunque ya haya una red.');
+  await foto.setInputFiles({name:'foto-de-prueba.png',mimeType:'image/png',buffer:
+    await readFile(new URL('../reinado-carnaval-2027-qr.png',import.meta.url))});
+  await publico.locator('#foto-previa').waitFor();
+  await red.locator('input').clear();
+  assert.equal(await valida(), false, 'La red es obligatoria aunque ya haya foto.');
+  await red.locator('input').fill('@candidata.prueba');
+  assert.equal(await valida(), true);
   assert(await publico.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
   assert(await tablero.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
   await publico.getByRole('button', {name:'Enviar inscripción'}).click();
   await publico.getByRole('heading', {name:'Inscripción recibida'}).waitFor();
   await tablero.getByText('Candidata Álvarez', {exact:true}).waitFor();
+  await tablero.getByText('https://www.instagram.com/candidata.prueba', {exact:false}).first().waitFor();
+  await tablero.getByRole('button',{name:'Ver foto de Candidata Álvarez'}).click();
+  await tablero.locator('#foto-inscrita').waitFor();
+  assert(await tablero.locator('#foto-inscrita').evaluate(img => img.decode().then(()=>img.naturalWidth > 0)));
+  await tablero.getByRole('button',{name:'Cerrar foto'}).click();
   assert.equal(await tablero.locator('#total').textContent(), '1');
   await tablero.getByRole('searchbox').fill('no coincide');
   await tablero.getByText('No hay coincidencias con esos filtros.').waitFor();
@@ -87,7 +112,10 @@ try {
   const descarga = tablero.waitForEvent('download');
   await tablero.getByRole('button', {name:'Descargar CSV'}).click();
   const archivo = await descarga;
-  assert.match(await readFile(await archivo.path(),'utf8'), /"Representante Álvarez";"99999102"/);
+  const csv = await readFile(await archivo.path(),'utf8');
+  assert.match(csv, /"Representante Álvarez";"99999102"/);
+  assert.match(csv, /instagram\.com\/candidata\.prueba/);
+  assert.doesNotMatch(csv, /data:image|_9j_/);
   await tablero.setViewportSize({width:1366,height:900});
   await tablero.emulateMedia({colorScheme:'dark'});
   assert(await tablero.getByRole('img',{name:'Código QR del formulario público de inscripción'})

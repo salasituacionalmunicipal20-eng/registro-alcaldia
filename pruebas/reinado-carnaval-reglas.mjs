@@ -58,10 +58,32 @@ try {
   await bloqueado(alta.get());
   await bloqueado(alta.set(dato));
   await bloqueado(alta.remove());
+  await semilla.ref(`${NODO}/exigir_perfil`).set(true);
+  await bloqueado(inscripciones(anonimo).push().set(dato));
+  const id = inscripciones(anonimo).push().key;
+  const foto = '_9j_' + 'A'.repeat(150);
+  const fotoRef = db => db.ref(`${NODO}/fotos/${id}`);
+  const redes = [{plataforma: 'Instagram', perfil: 'https://www.instagram.com/candidata.prueba'}];
+  const perfil = {...dato, redes, tiene_foto: true};
+  const publicar = (registro, imagen) => anonimo.ref(NODO).update({
+    [`inscripciones/${id}`]: registro, [`fotos/${id}`]: imagen
+  });
+  await bloqueado(fotoRef(anonimo).set(foto));
+  await bloqueado(inscripciones(anonimo).child(id).set(perfil));
+  await bloqueado(publicar({...perfil, redes: null}, foto));
+  await bloqueado(publicar({...perfil, redes: [{plataforma: 'Instagram', perfil: 'http://example.test'}]}, foto));
+  await bloqueado(publicar(perfil, 'data:image/svg+xml,incorrecto'));
+  await publicar(perfil, foto);
+  assert.deepEqual((await inscripciones(admin).child(id).child('redes').get()).val(), redes);
+  assert.equal((await fotoRef(admin).get()).val(), foto);
+  await bloqueado(fotoRef(anonimo).get());
+  await bloqueado(fotoRef(operador).get());
+  await bloqueado(fotoRef(anonimo).set(foto));
+  await bloqueado(fotoRef(anonimo).remove());
   await admin.ref(`${NODO}/abierta`).set(false);
   await bloqueado(inscripciones(anonimo).push().set(dato));
-  assert.equal((await inscripciones(admin).get()).numChildren(), 1);
-  console.log('Reglas verificadas: alta pública, catálogo cerrado, resultados privados y cierre administrativo.');
+  assert.equal((await inscripciones(admin).get()).numChildren(), 2);
+  console.log('Reglas verificadas: alta atómica, foto y redes obligatorias, privacidad y cierre administrativo.');
 } finally {
   await Promise.all(apps.map(app => {getDatabase(app).goOffline(); return deleteApp(app);}));
 }

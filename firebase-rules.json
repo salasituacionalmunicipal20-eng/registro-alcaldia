@@ -13,7 +13,7 @@
         ".read": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin')",
         "$id": {
           ".write": "!data.exists() && newData.exists() && $id.matches(/^[A-Za-z0-9_-]{20}$/) && root.child('reinado_carnaval_2027/abierta').val() === true",
-          ".validate": "newData.hasChildren(['candidata','nacimiento','comunidad','comunidad_nombre','representante','creado_en'])",
+          ".validate": "newData.hasChildren(['candidata','nacimiento','comunidad','comunidad_nombre','representante','creado_en']) && ((root.child('reinado_carnaval_2027/exigir_perfil').val() !== true && !newData.hasChild('redes') && !newData.hasChild('tiene_foto')) || (newData.hasChildren(['redes','tiene_foto']) && newData.parent().parent().child('fotos').child($id).exists()))",
           "candidata": {
             ".validate": "newData.hasChildren(['nombre','cedula','telefono'])",
             "nombre": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 120 && newData.val().matches(/^[^0-9<>]+ [^0-9<>]+$/)" },
@@ -32,7 +32,24 @@
           "comunidad": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,100}$/) && root.child('reinado_carnaval_2027/catalogo').child(newData.val()).exists()" },
           "comunidad_nombre": { ".validate": "newData.isString() && newData.val() === root.child('reinado_carnaval_2027/catalogo').child(newData.parent().child('comunidad').val()).child('nombre').val()" },
           "creado_en": { ".validate": "newData.isNumber() && newData.val() === now" },
+          "tiene_foto": { ".validate": "newData.val() === true" },
+          "redes": {
+            ".validate": "newData.hasChild('0')",
+            "$indice": {
+              ".validate": "$indice.matches(/^[0-2]$/) && newData.hasChildren(['plataforma','perfil'])",
+              "plataforma": { ".validate": "newData.isString() && newData.val().matches(/^(Instagram|TikTok|Facebook|X|YouTube|Otra)$/)" },
+              "perfil": { ".validate": "newData.isString() && newData.val().length > 12 && newData.val().length <= 300 && newData.val().beginsWith('https://')" },
+              "$otro": { ".validate": false }
+            }
+          },
           "$otro": { ".validate": false }
+        }
+      },
+      "fotos": {
+        "$id": {
+          ".read": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin') && root.child('reinado_carnaval_2027/inscripciones').child($id).child('tiene_foto').val() === true",
+          ".write": "!data.exists() && newData.exists() && $id.matches(/^[A-Za-z0-9_-]{20}$/) && root.child('reinado_carnaval_2027/abierta').val() === true && !root.child('reinado_carnaval_2027/inscripciones').child($id).exists() && newData.parent().parent().child('inscripciones').child($id).child('tiene_foto').val() === true",
+          ".validate": "newData.isString() && newData.val().length >= 100 && newData.val().length <= 350000 && newData.val().matches(/^_9j_[A-Za-z0-9_-]+$/)"
         }
       }
     },
