@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17243d">
+  <meta name="description" content="Formulario oficial de inscripción de candidatas al Reinado de Carnaval 2027 del municipio Cristóbal Rojas.">
+  <title>Inscripción al Reinado de Carnaval 2027 | Alcaldía de Cristóbal Rojas</title>
+  <link rel="stylesheet" href="reinado-carnaval-2027.css">
+  <script type="module" src="reinado-carnaval-formulario.mjs"></script>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="marco">
+      <p class="institucion"><img src="logos/cristobal-rojas.png" alt="" width="32" height="32"> Alcaldía de Cristóbal Rojas</p>
+      <h1>Reinado de Carnaval 2027</h1>
+      <p class="introduccion">Inscripción de candidatas</p>
+    </div>
+  </header>
+  <main class="marco inscripcion">
+    <p id="estado" class="aviso" role="status">Cargando el formulario…</p>
+    <form id="formulario" hidden>
+      <fieldset>
+        <legend>Datos de la candidata</legend>
+        <div class="campos">
+          <label class="ancho">Nombre y apellido<input name="nombre" autocomplete="section-candidata name" maxlength="120" required></label>
+          <label>Cédula<input name="cedula" inputmode="numeric" maxlength="10" pattern="[0-9]{5,10}" title="Escribe entre 5 y 10 dígitos, sin puntos ni guiones" required></label>
+          <label>Teléfono<input name="telefono" type="tel" autocomplete="section-candidata tel" maxlength="25" required></label>
+          <label>Fecha de nacimiento<input id="nacimiento" name="fecha" type="date" min="1900-01-01" autocomplete="section-candidata bday" required></label>
+          <div class="etiqueta">Edad <output id="edad" for="nacimiento" aria-live="polite">Se calcula con la fecha</output></div>
+          <div class="etiqueta ancho">
+            <label for="comunidad">Comunidad</label>
+            <select id="comunidad" name="comunidad" required><option value="">Selecciona tu comunidad</option></select>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Datos del representante</legend>
+        <div class="campos">
+          <label class="ancho">Nombre y apellido<input name="representante_nombre" autocomplete="section-representante name" maxlength="120" required></label>
+          <label>Cédula<input name="representante_cedula" inputmode="numeric" maxlength="10" pattern="[0-9]{5,10}" title="Escribe entre 5 y 10 dígitos, sin puntos ni guiones" required></label>
+          <label>Teléfono<input name="representante_telefono" type="tel" autocomplete="section-representante tel" maxlength="25" required></label>
+        </div>
+      </fieldset>
+      <p class="nota">La organización del reinado usará estos datos para gestionar la inscripción y contactar a la candidata o a su representante.</p>
+      <p id="error" class="aviso error" role="alert" hidden></p>
+      <button type="submit" id="enviar" class="principal" disabled>Enviar inscripción</button>
+    </form>
+    <section id="confirmacion" class="aviso exito" tabindex="-1" hidden>
+      <h2>Inscripción recibida</h2>
+      <p>La candidata quedó registrada para el Reinado de Carnaval 2027.</p>
+    </section>
+    <noscript><p class="aviso error">Activa JavaScript para completar la inscripción.</p></noscript>
+  </main>
+</body>
+</html>

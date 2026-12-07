@@ -1,5 +1,41 @@
 {
   "rules": {
+    "reinado_carnaval_2027": {
+      "abierta": {
+        ".read": true,
+        ".write": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin') && newData.exists()",
+        ".validate": "newData.isBoolean()"
+      },
+      "catalogo": {
+        ".read": true
+      },
+      "inscripciones": {
+        ".read": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin')",
+        "$id": {
+          ".write": "!data.exists() && newData.exists() && $id.matches(/^[A-Za-z0-9_-]{20}$/) && root.child('reinado_carnaval_2027/abierta').val() === true",
+          ".validate": "newData.hasChildren(['candidata','nacimiento','comunidad','comunidad_nombre','representante','creado_en'])",
+          "candidata": {
+            ".validate": "newData.hasChildren(['nombre','cedula','telefono'])",
+            "nombre": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 120 && newData.val().matches(/^[^0-9<>]+ [^0-9<>]+$/)" },
+            "cedula": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{5,10}$/)" },
+            "telefono": { ".validate": "newData.isString() && newData.val().matches(/^\\+?[0-9]{7,15}$/)" },
+            "$otro": { ".validate": false }
+          },
+          "representante": {
+            ".validate": "newData.hasChildren(['nombre','cedula','telefono'])",
+            "nombre": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 120 && newData.val().matches(/^[^0-9<>]+ [^0-9<>]+$/)" },
+            "cedula": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{5,10}$/)" },
+            "telefono": { ".validate": "newData.isString() && newData.val().matches(/^\\+?[0-9]{7,15}$/)" },
+            "$otro": { ".validate": false }
+          },
+          "nacimiento": { ".validate": "newData.isNumber() && newData.val() % 86400000 === 0 && newData.val() >= -2208988800000 && newData.val() <= now - 14400000" },
+          "comunidad": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,100}$/) && root.child('reinado_carnaval_2027/catalogo').child(newData.val()).exists()" },
+          "comunidad_nombre": { ".validate": "newData.isString() && newData.val() === root.child('reinado_carnaval_2027/catalogo').child(newData.parent().child('comunidad').val()).child('nombre').val()" },
+          "creado_en": { ".validate": "newData.isNumber() && newData.val() === now" },
+          "$otro": { ".validate": false }
+        }
+      }
+    },
     "asistencia_biblia": {
       ".read": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin')",
       "$id": {

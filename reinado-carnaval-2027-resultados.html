@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17243d">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Resultados del Reinado de Carnaval 2027 | Sala Situacional</title>
+  <link rel="stylesheet" href="reinado-carnaval-2027.css">
+  <script type="module" src="reinado-carnaval-resultados.mjs"></script>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="marco">
+      <nav aria-label="Navegación"><a href="admin.html">Sala Situacional</a></nav>
+      <h1>Reinado de Carnaval 2027</h1>
+      <p class="introduccion">Inscripciones de candidatas</p>
+    </div>
+  </header>
+  <main class="marco">
+    <p id="estado" class="aviso" role="status">Comprobando acceso al panel…</p>
+    <a id="acceso" class="boton" href="index.html" hidden>Ingresar a la Sala Situacional</a>
+    <div id="panel" hidden>
+      <div class="indicadores" aria-label="Resumen de inscripciones">
+        <div><span>Candidatas</span><strong id="total">—</strong></div>
+        <div><span>Inscritas hoy</span><strong id="hoy">—</strong></div>
+        <div><span>Comunidades</span><strong id="comunidades-total">—</strong></div>
+      </div>
+      <section class="compartir" aria-labelledby="titulo-compartir">
+        <div>
+          <h2 id="titulo-compartir">Compartir la inscripción</h2>
+          <a id="enlace" href="https://salasituacional.alcaldiadecharallave.com/reinado-carnaval-2027.html" target="_blank" rel="noopener">Abrir formulario público</a>
+          <div class="acciones">
+            <button id="copiar" type="button">Copiar enlace</button>
+            <a class="boton" href="reinado-carnaval-2027-qr.svg" download>Descargar QR</a>
+            <button id="cambiar-estado" type="button" disabled>Consultando inscripciones…</button>
+          </div>
+          <p id="compartir-estado" class="nota" role="status"></p>
+        </div>
+        <img class="qr" src="reinado-carnaval-2027-qr.svg" alt="Código QR del formulario público de inscripción" width="126" height="126">
+      </section>
+      <section class="resultados" aria-labelledby="titulo-resultados">
+        <div class="titulo-resultados">
+          <div><h2 id="titulo-resultados">Candidatas inscritas</h2><p id="contador" class="nota" role="status"></p></div>
+          <button id="exportar" type="button" disabled>Descargar CSV</button>
+        </div>
+        <div class="campos filtros">
+          <label>Buscar<input id="buscar" type="search" placeholder="Nombre, cédula o teléfono"></label>
+          <div class="etiqueta">
+            <label for="filtro">Comunidad</label>
+            <select id="filtro"><option value="">Todas las comunidades</option></select>
+          </div>
+        </div>
+        <div class="tabla" tabindex="0" role="region" aria-label="Tabla de candidatas y sus representantes">
+          <table>
+            <thead><tr><th scope="col">Candidata</th><th scope="col">Cédula</th><th scope="col">Teléfono</th><th scope="col">Nacimiento</th><th scope="col">Edad</th><th scope="col">Comunidad</th><th scope="col">Representante</th><th scope="col">Cédula del representante</th><th scope="col">Teléfono del representante</th><th scope="col">Fecha de inscripción</th></tr></thead>
+            <tbody id="filas"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

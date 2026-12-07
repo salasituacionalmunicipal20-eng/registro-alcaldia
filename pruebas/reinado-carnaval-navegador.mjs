@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+import {NODO} from '../reinado-carnaval-datos.mjs';
+
+const raiz = new URL('../', import.meta.url);
+const origen = 'http://127.0.0.1:45421';
+const formulario = '/reinado-carnaval-2027.html';
+const panel = '/reinado-carnaval-2027-resultados.html';
+const registro = `${NODO}/inscripciones`;
+const datos = {
+  [`${NODO}/catalogo`]: {comunidad_prueba: {nombre: 'Comunidad de prueba', comuna: 'Comuna de prueba'}},
+  [`${NODO}/abierta`]: true, [registro]: {}
+};
+const firebase = `
+  const api = (ruta, valores) => fetch('/datos-de-prueba?ruta=' + encodeURIComponent(ruta),
+    valores === undefined ? {} : {method:'PUT',body:JSON.stringify(valores)}).then(r => r.json());
+  export const db = {}, ref = (_,ruta) => ruta;
+  export const get = async ruta => {
+    const dato = await api(ruta);
+    return {val: () => dato};
+  };
+  export const sesion = async () => location.search ? {rol:'admin'} : null;
+  export const administrador = async usuario => usuario?.rol === 'admin';
+  export const push = ruta => ruta + '/id-de-prueba';
+  export const set = (ruta,valor) => api(ruta,valor);
+  export const serverTimestamp = () => Date.now();
+  export function onValue(ruta, cambio) {
+    let previo;
+    const revisar = async () => {
+      const valor = ruta === '.info/connected' || await api(ruta);
+      const texto = JSON.stringify(valor);
+      if (texto !== previo) { previo = texto; cambio({val: () => valor}); }
+    };
+    revisar();
+    const tarea = setInterval(revisar,100);
+    return () => clearInterval(tarea);
+  }
+`;
+const tipos = {html:'text/html',css:'text/css',mjs:'application/javascript',svg:'image/svg+xml',png:'image/png'};
+const browser = await chromium.launch({channel:'chrome', headless:true});
+try {
+  const contexto = await browser.newContext({viewport:{width:375,height:812}, colorScheme:'light'});
+  const errores = [];
+  await contexto.route(origen + '/**', async request => {
+    const url = new URL(request.request().url());
+    if (url.pathname === '/datos-de-prueba') {
+      const ruta = url.searchParams.get('ruta');
+      if (request.request().method() === 'PUT') {
+        const valor = request.request().postDataJSON();
+        if (ruta.startsWith(registro + '/')) datos[registro][ruta.split('/').at(-1)] = valor;
+        else datos[ruta] = valor;
+      }
+      return request.fulfill({json: datos[ruta] ?? null});
+    }
+    if (url.pathname === '/formularios-firebase.js') return request.fulfill({contentType:'application/javascript',body:firebase});
+    const tipo = tipos[url.pathname.split('.').at(-1)];
+    if (!tipo || url.pathname.includes('..')) return request.fulfill({status:404});
+    return request.fulfill({contentType:tipo,body:await readFile(new URL('.' + url.pathname, raiz))});
+  });
+  const publico = await contexto.newPage();
+  const tablero = await contexto.newPage();
+  for (const pagina of [publico, tablero]) pagina.on('pageerror', error => errores.push(error.message));
+  await Promise.all([publico.goto(origen + formulario), tablero.goto(origen + panel)]);
+  await tablero.getByRole('link', {name:'Ingresar a la Sala Situacional'}).waitFor();
+  assert.equal(await tablero.locator('#panel').isVisible(), false);
+  await tablero.goto(origen + panel + '?admin');
+  await tablero.getByText('Resultados en vivo').waitFor();
+  await publico.getByRole('button', {name:'Enviar inscripción'}).waitFor();
+  const datosFormulario = {
+    nombre: 'Candidata Álvarez', cedula: '99999101', telefono: '04120000001', fecha: '2009-04-10',
+    representante_nombre: 'Representante Álvarez', representante_cedula: '99999102', representante_telefono: '04140000002'
+  };
+  for (const [nombre, valor] of Object.entries(datosFormulario)) await publico.locator(`[name="${nombre}"]`).fill(valor);
+  await publico.getByLabel('Comunidad', {exact:true}).selectOption('comunidad_prueba');
+  assert.match(await publico.locator('#edad').textContent(), /^\d+ años$/);
+  assert(await publico.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
+  assert(await tablero.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
+  await publico.getByRole('button', {name:'Enviar inscripción'}).click();
+  await publico.getByRole('heading', {name:'Inscripción recibida'}).waitFor();
+  await tablero.getByText('Candidata Álvarez', {exact:true}).waitFor();
+  assert.equal(await tablero.locator('#total').textContent(), '1');
+  await tablero.getByRole('searchbox').fill('no coincide');
+  await tablero.getByText('No hay coincidencias con esos filtros.').waitFor();
+  await tablero.getByRole('searchbox').fill('alvarez');
+  await tablero.getByText('Representante Álvarez', {exact:true}).waitFor();
+  const descarga = tablero.waitForEvent('download');
+  await tablero.getByRole('button', {name:'Descargar CSV'}).click();
+  const archivo = await descarga;
+  assert.match(await readFile(await archivo.path(),'utf8'), /"Representante Álvarez";"99999102"/);
+  await tablero.setViewportSize({width:1366,height:900});
+  await tablero.emulateMedia({colorScheme:'dark'});
+  assert(await tablero.getByRole('img',{name:'Código QR del formulario público de inscripción'})
+    .evaluate(img => img.complete && img.naturalWidth > 0));
+  await tablero.getByRole('button', {name:'Cerrar inscripciones',exact:true}).click();
+  await publico.reload();
+  await publico.getByText('Las inscripciones están cerradas.').waitFor();
+  await tablero.getByRole('button', {name:'Abrir inscripciones',exact:true}).click();
+  await publico.getByRole('button', {name:'Enviar inscripción'}).waitFor();
+  assert.deepEqual(errores, []);
+  console.log('Navegador verificado: móvil y escritorio, edad, alta, actualización en vivo, filtros, CSV, QR y cierre.');
+} finally {
+  await browser.close();
+}

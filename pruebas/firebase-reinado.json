@@ -1,0 +1,7 @@
+{
+  "database": {},
+  "emulators": {
+    "database": { "host": "127.0.0.1", "port": 19057 },
+    "ui": { "enabled": false }
+  }
+}
