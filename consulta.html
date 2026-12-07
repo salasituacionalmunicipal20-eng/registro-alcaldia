@@ -220,6 +220,9 @@
         }
 
         .table-wrapper { overflow-x: auto; }
+        @media screen and (max-width: 600px) {
+            .pagination-container { flex-wrap: wrap; gap: 6px; }
+        }
         
         table { 
             width: 100%; 
@@ -696,8 +699,9 @@
         }
     </style>
     <script src="autofresh.js"></script>
+    <link rel="stylesheet" href="sala-paneles.css?v=20261207-interior">
 </head>
-<body>
+<body class="sala-vista" data-sala="sala">
     <div class="cintillo-gob">REPÚBLICA BOLIVARIANA DE VENEZUELA | ESTADO MIRANDA | ALCALDÍA DE CRISTÓBAL ROJAS</div>
     <div class="container">
         <div class="print-only">
@@ -724,7 +728,7 @@
             <button type="button" id="btnCerrarSesion" class="btn-nav">Cerrar Sesión</button>
         </div>
 
-        <div class="gob-header">
+        <div class="sala-cabecera-panel sala-cabecera-clara gob-header">
             <img src="logos/psuv.png" alt="PSUV">
             <div class="header-titles">
                 <h1>Módulo de Consultas y Búsqueda</h1>
@@ -816,7 +820,7 @@
                 </div>
             </div>
 
-            <div class="table-wrapper">
+        <div class="table-wrapper sala-tabla-desplazable" role="region" aria-label="Resultados de la consulta" tabindex="0">
                 <table>
                     <thead>
                         <tr>

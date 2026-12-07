@@ -13,9 +13,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <link rel="stylesheet" href="sala-paneles.css?v=20261207-interior">
 </head>
-<body>
-  <header><a href="admin.html">← Panel administrativo</a><h1>Asistencia por comuna y comunidad</h1><p>Genera las listas de los centros registrados en el 1x10 y lleva el control de asistencia de cada jornada.</p><span id="conexion" class="conexion" role="status">Comprobando acceso…</span></header>
+<body class="sala-vista" data-sala="comunidad">
+  <header class="sala-cabecera-panel"><a href="admin.html">← Panel administrativo</a><h1>Asistencia por comuna y comunidad</h1><p>Genera las listas de los centros registrados en el 1x10 y lleva el control de asistencia de cada jornada.</p><span id="conexion" class="conexion" role="status">Comprobando acceso…</span></header>
   <main><p id="cargando">Comprobando acceso administrativo…</p><section id="restringido" class="oculto"><h2>Acceso restringido</h2><p>Este panel está disponible para administradores.</p></section>
     <div id="contenido" class="oculto">
       <section class="controles" aria-label="Filtros de la lista"><h2>Generar la lista</h2><div class="fila">

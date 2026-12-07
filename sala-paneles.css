@@ -1,0 +1,106 @@
+@media screen {
+    .sala-vista {
+        --sala-base: #18274a;
+        --sala-fondo-cabecera: #392862;
+        --sala-acento: #986dd1;
+        --sala-borde: #d9e0ee;
+    }
+
+    .sala-vista[data-sala="comunidad"] {
+        --sala-base: #14393c;
+        --sala-fondo-cabecera: #215958;
+        --sala-acento: #53a991;
+    }
+
+    .sala-vista[data-sala="jornada"] {
+        --sala-base: #47203e;
+        --sala-fondo-cabecera: #762c56;
+        --sala-acento: #de8d98;
+    }
+
+    .sala-vista[data-sala="tecnico"] {
+        --sala-base: #202c3b;
+        --sala-fondo-cabecera: #334760;
+        --sala-acento: #7c9ac0;
+    }
+
+    .sala-vista .sala-cabecera-panel {
+        box-sizing: border-box;
+        max-inline-size: 100%;
+        border-radius: 12px;
+        border-block-start: 4px solid var(--sala-acento);
+        background: linear-gradient(125deg, var(--sala-base), var(--sala-fondo-cabecera));
+        color: #fff;
+        box-shadow: 0 5px 14px #19244920;
+    }
+
+    .sala-vista .sala-cabecera-panel.sala-cabecera-clara {
+        border-inline: 1px solid var(--sala-borde);
+        border-block-end: 1px solid var(--sala-borde);
+        background: linear-gradient(145deg, #f0edf9, #fff 72%);
+        color: #222442;
+    }
+
+    .sala-vista .sala-titulo-panel {
+        padding: clamp(12px, 2.4vw, 24px);
+    }
+
+    .sala-vista .sala-cabecera-panel :is(h1, h2),
+    .sala-vista .sala-titulo-panel {
+        line-height: 1.22;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+    }
+
+    .sala-vista :is(.sala-cabecera-panel, .sala-cabecera-panel > div, .sala-cabecera-panel nav) {
+        min-inline-size: 0;
+    }
+
+    .sala-vista :is(.card, .kpi, .stat-card, .panel, .filtro-card, .tabla-card) {
+        border-radius: 12px;
+        min-inline-size: 0;
+    }
+
+    .sala-vista .sala-tabla-desplazable {
+        box-sizing: border-box;
+        inline-size: 100%;
+        min-inline-size: 0;
+        overflow-x: auto;
+    }
+
+    .sala-vista :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+        outline: 3px solid #854db9;
+        outline-offset: 3px;
+    }
+
+    .sala-vista .sala-cabecera-panel:not(.sala-cabecera-clara) :focus-visible {
+        outline-color: #ffdf95;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .sala-vista .sala-cabecera-panel {
+        flex-wrap: wrap;
+        gap: 10px 12px;
+    }
+
+    .sala-vista .sala-cabecera-panel > :is(div, nav) {
+        max-inline-size: 100%;
+        flex-wrap: wrap;
+    }
+
+    .sala-vista .sala-cabecera-panel :is(a, button) {
+        white-space: normal;
+    }
+
+    .sala-vista .filtros .campo {
+        max-inline-size: 100%;
+        min-inline-size: 0;
+    }
+
+    .sala-vista .filtros :is(input, select) {
+        box-sizing: border-box;
+        max-inline-size: 100%;
+        min-inline-size: 0;
+    }
+}

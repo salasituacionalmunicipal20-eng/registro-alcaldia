@@ -225,7 +225,8 @@
         }
 
         @media (max-width: 900px) {
-            .charts-row { grid-template-columns: 1fr; }
+            .charts-row { grid-template-columns: minmax(0, 1fr); }
+            .chart-card { min-width: 0; }
             .container { padding: 15px; }
             .header-ejecutivo { padding: 18px; }
         }
@@ -240,11 +241,12 @@
         }
     </style>
     <script src="autofresh.js"></script>
+    <link rel="stylesheet" href="sala-paneles.css?v=20261207-interior">
 </head>
-<body>
+<body class="sala-vista" data-sala="tecnico">
     <div class="cintillo-gob">REPÚBLICA BOLIVARIANA DE VENEZUELA · ESTADO MIRANDA · ALCALDÍA DE CRISTÓBAL ROJAS</div>
 
-    <div class="header-ejecutivo">
+    <div class="sala-cabecera-panel header-ejecutivo">
         <div>
             <h1>📊 Dashboard Ejecutivo</h1>
             <div class="subtitulo">Indicadores Institucionales · Sala Situacional · <span id="fechaHoy"></span></div>
@@ -335,7 +337,7 @@
         </div>
 
         <div class="seccion-titulo">Resumen por Comuna</div>
-        <div class="tabla-comunas-wrap">
+        <div class="tabla-comunas-wrap sala-tabla-desplazable" role="region" aria-label="Resumen por comuna" tabindex="0">
             <table class="tabla-comunas" id="tablaComunas">
                 <thead>
                     <tr>
