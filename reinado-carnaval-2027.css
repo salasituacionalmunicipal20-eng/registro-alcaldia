@@ -104,6 +104,23 @@ input, select, output {
 }
 output { color: var(--acento); background: var(--tinta-acento); }
 .ayuda-perfil { margin: -.45rem 0 0; }
+#foto-candidata {
+  padding: 0;
+  font-size: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+#foto-candidata::file-selector-button {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: .5rem 1rem;
+  border: 0;
+  background: var(--tinta-acento);
+  color: var(--acento);
+  font: 650 1rem system-ui, sans-serif;
+  cursor: pointer;
+}
 .foto-previa { display: block; max-width: min(100%, 170px); max-height: 210px; border-radius: .6rem; }
 .red-social { margin-bottom: .75rem; }
 .red-social + .red-social { padding-top: .75rem; border-top: 1px solid var(--borde); }
