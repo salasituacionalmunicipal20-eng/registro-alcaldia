@@ -1,0 +1,126 @@
+:root {
+    --carnaval-fondo: linear-gradient(125deg, #38136d, #65217e 58%, #94265f);
+    --carnaval-franja: linear-gradient(90deg, #fbc45b, #ff6fab 42%, #8ae7dc);
+    --carnaval-dorado: #ffe2a1;
+    --carnaval-texto: #fff0fc;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: clamp(14px, 2vw, 22px);
+    margin-top: 20px;
+}
+
+.dashboard-grid > .card {
+    --modulo-color: #315487;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas: "icono titulo" "descripcion descripcion";
+    align-content: start;
+    align-items: center;
+    gap: 10px 12px;
+    min-width: 0;
+    padding: 17px 18px;
+    position: relative;
+    border: 1px solid #d6dce9;
+    border-radius: 10px;
+    background: #fff;
+    background: linear-gradient(146deg, color-mix(in srgb, var(--modulo-color) 11%, white), #fff 78%);
+    color: #20243d;
+    text-align: start;
+    text-decoration: none;
+    box-shadow: 0 4px 12px #21284d0c;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+.dashboard-grid > .card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    border-radius: 10px 10px 0 0;
+    background: var(--modulo-color);
+    background: linear-gradient(90deg, var(--modulo-color), color-mix(in srgb, var(--modulo-color) 55%, #ffc783));
+}
+
+.dashboard-grid > .card:hover {
+    border-color: var(--modulo-color);
+    box-shadow: 0 5px 14px #21284d22;
+}
+
+.dashboard-grid > .card:focus-visible {
+    outline: 3px solid #7131a0;
+    outline-offset: 4px;
+}
+
+.dashboard-grid .card-icon {
+    grid-area: icono;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-radius: 12px;
+    background: #e8edf8;
+    background: color-mix(in srgb, var(--modulo-color) 16%, white);
+    font-size: 24px;
+    line-height: 1;
+}
+
+.dashboard-grid .card-title {
+    grid-area: titulo;
+    color: inherit;
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-grid > .card:not(:has(> .card-icon)) > .card-title { grid-column: 1 / -1; }
+
+.dashboard-grid .card-desc {
+    grid-area: descripcion;
+    color: #46516a;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.dashboard-grid > .card-operadores { --modulo-color: #ac284e; }
+.dashboard-grid > .card-usuarios { --modulo-color: #a45720; }
+.dashboard-grid > .card-registro { --modulo-color: #1d805c; }
+.dashboard-grid > .card-estadisticas { --modulo-color: #147886; }
+.dashboard-grid > .card-verificador,
+.dashboard-grid > .card-compromisos { --modulo-color: #9a6114; }
+.dashboard-grid > .card-mapa,
+.dashboard-grid > .card-acopio,
+.dashboard-grid > .card-zamurera { --modulo-color: #177956; }
+.dashboard-grid > .card-auditoria,
+.dashboard-grid > .card-migracion { --modulo-color: #586277; }
+.dashboard-grid > .card-tickets,
+.dashboard-grid > .card-refugiados { --modulo-color: #ad3558; }
+.dashboard-grid > .card-constancias,
+.dashboard-grid > .card-equipos { --modulo-color: #69479c; }
+
+.dashboard-grid > .card-respaldo {
+    --modulo-color: #75c29e;
+    color: #f3fafc;
+    background: linear-gradient(125deg, #142324, #1c3740);
+    border-color: #3b646f;
+}
+
+.dashboard-grid > .card-respaldo .card-desc { color: #d0e5e7; }
+
+.dashboard-grid > .card-carnaval {
+    --modulo-color: #d981ac;
+    background: var(--carnaval-fondo);
+    border-color: #753994;
+    color: #fff;
+    box-shadow: 0 5px 14px #41186333;
+}
+
+.dashboard-grid > .card-carnaval::before { background: var(--carnaval-franja); }
+.dashboard-grid > .card-carnaval .card-icon { background: var(--carnaval-dorado); }
+.dashboard-grid > .card-carnaval .card-desc { color: var(--carnaval-texto); }
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-grid > .card { transition: none; }
+}

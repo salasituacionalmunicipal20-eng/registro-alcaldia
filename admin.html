@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Administración Principal</title>
+    <link rel="stylesheet" href="sala-estilo.css?v=20261207">
     <style>
         :root {
             --rojo-oficial: #E30613;
@@ -37,7 +38,7 @@
         
         .container { 
             background-color: #fff; 
-            padding: 40px; 
+            padding: clamp(14px, 3.6vw, 40px);
             border-radius: 8px; 
             box-shadow: 0 5px 20px rgba(0,0,0,0.15); 
             max-width: 1000px; 
@@ -117,163 +118,6 @@
             font-weight: bold;
         }
 
-        .dashboard-grid { 
-            display: grid; 
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); 
-            gap: 25px; 
-            margin-top: 20px;
-        }
-        
-        .card { 
-            background: #fdfdfd; 
-            border: 1px solid var(--gris-borde); 
-            border-radius: 8px; 
-            padding: 30px 20px; 
-            text-align: center; 
-            cursor: pointer; 
-            transition: all 0.3s ease; 
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05); 
-            position: relative; 
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        
-        .card:hover { 
-            transform: translateY(-5px); 
-            box-shadow: 0 8px 15px rgba(0,0,0,0.1); 
-            border-color: var(--azul-oficial);
-        }
-        
-        .card::before { 
-            content: ""; 
-            position: absolute; 
-            top: 0; 
-            left: 0; 
-            width: 100%; 
-            height: 5px; 
-        }
-        
-        .card-operadores::before { background-color: var(--rojo-oficial); }
-        .card-registro::before { background-color: #28a745; }
-        .card-consulta::before { background-color: var(--azul-oficial); }
-        .card-usuarios::before { background-color: #ff9800; }
-        .card-estadisticas::before { background-color: #17a2b8; }
-        .card-migracion::before { background-color: #6c757d; }
-        
-        /* REGLA DE ORO: Color oscuro y elegante para la Bóveda de Respaldo */
-        .card-respaldo { background: #1a1a1a; color: white; border: none; }
-        .card-respaldo::before { background-color: #00ff00; }
-        .card-respaldo .card-title { color: white; }
-        .card-respaldo .card-desc { color: #aaa; }
-        .card-verificador { background: #fffbeb; border: 1px solid #fcd34d; }
-        .card-verificador::before { background-color: #ffd700; }
-        .card-dashboard { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1px solid #93c5fd; }
-        .card-dashboard::before { background-color: #003366; }
-        .card-mapa { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; }
-        .card-mapa::before { background-color: #16a34a; }
-        .card-auditoria { background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border: 1px solid #94a3b8; }
-        .card-auditoria::before { background-color: #6b7280; }
-        .card-compromisos { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fcd34d; }
-        .card-compromisos::before { background-color: #d97706; }
-        .card-tickets { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border: 1px solid #fca5a5; }
-        .card-tickets::before { background-color: #ef4444; }
-        .card-constancias { background: linear-gradient(135deg, #faf5ff 0%, #ede9fe 100%); border: 1px solid #c4b5fd; }
-        .card-constancias::before { background-color: #7c3aed; }
-        .card-equipos { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border: 1px solid #a5b4fc; }
-        .card-equipos::before { background-color: #4f46e5; }
-        .card-refugiados { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border: 1px solid #fca5a5; }
-        .card-refugiados::before { background-color: #b91c1c; }
-        .card-acopio { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; }
-        .card-acopio::before { background-color: #16a34a; }
-        .card-informe { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 1px solid #7dd3fc; }
-        .card-informe::before { background-color: #0a6cb0; }
-        .card-zamurera { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1px solid #6ee7b7; }
-        .card-zamurera::before { background-color: #059669; }
-        .card-hogares { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1px solid #93c5fd; }
-        .card-hogares::before { background-color: #0a2351; }
-
-        .card-icon { 
-            font-size: 50px; 
-            margin-bottom: 15px; 
-            display: block;
-        }
-        
-        .card-title { 
-            font-size: 18px; 
-            font-weight: bold; 
-            color: #333; 
-            margin-bottom: 10px; 
-            text-transform: uppercase;
-        }
-        
-        .card-desc { 
-            font-size: 13px; 
-            color: #666; 
-        }
-
-        .card-carnaval {
-            align-self: start;
-            align-items: stretch;
-            gap: 12px;
-            padding: 19px 20px;
-            text-align: left;
-            text-decoration: none;
-            border-color: #753994;
-            background: linear-gradient(125deg, #38136d, #65217e 58%, #94265f);
-            box-shadow: 0 5px 14px rgba(65, 24, 99, .2);
-            transition: border-color .18s ease, box-shadow .18s ease;
-        }
-
-        .card-carnaval::before {
-            background: linear-gradient(90deg, #fbc45b, #ff6fab 42%, #8ae7dc 100%);
-        }
-
-        .card-carnaval:hover {
-            transform: none;
-            border-color: #a75468;
-            box-shadow: 0 7px 16px rgba(65, 24, 99, .3);
-        }
-
-        .card-carnaval:focus-visible {
-            outline: 3px solid #7131a0;
-            outline-offset: 4px;
-        }
-
-        .carnaval-encabezado {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .carnaval-mascara {
-            display: grid;
-            place-items: center;
-            flex: 0 0 46px;
-            height: 46px;
-            border-radius: 12px;
-            background: #ffe2a1;
-            font-size: 26px;
-        }
-
-        .card-carnaval .card-title {
-            margin: 0;
-            color: #fff;
-            line-height: 1.2;
-            text-transform: none;
-        }
-
-        .card-carnaval .card-desc {
-            color: #fff0fc;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .card-carnaval { transition: none; }
-        }
-
         .hidden { display: none !important; }
 
     </style>
@@ -302,291 +146,289 @@
         
         <div class="dashboard-grid">
             
-            <div class="card card-operadores" onclick="location.href='crear-operador.html'">
-                <span class="card-icon">👨🏽‍💻</span>
+            <a class="card card-operadores" href="crear-operador.html">
+                <span class="card-icon" aria-hidden="true">👨🏽‍💻</span>
                 <div class="card-title">Gestión de Operadores</div>
                 <div class="card-desc">Crear nuevos usuarios, asignar cargos y generar accesos genéricos.</div>
-            </div>
+            </a>
 
-            <div class="card card-usuarios" onclick="location.href='usuarios.html'">
-                <span class="card-icon">👥</span>
+            <a class="card card-usuarios" href="usuarios.html">
+                <span class="card-icon" aria-hidden="true">👥</span>
                 <div class="card-title">Control de Usuarios</div>
                 <div class="card-desc">Ver listado de personal activo y dar de baja a operadores del sistema.</div>
-            </div>
+            </a>
 
             <a class="card card-carnaval" href="reinado-carnaval-2027-resultados.html" aria-labelledby="titulo-carnaval" aria-describedby="descripcion-carnaval">
-                <div class="carnaval-encabezado">
-                    <span class="carnaval-mascara" aria-hidden="true">🎭</span>
-                    <div class="card-title" id="titulo-carnaval">Reinado de Carnaval 2027</div>
-                </div>
+                <span class="card-icon" aria-hidden="true">🎭</span>
+                <div class="card-title" id="titulo-carnaval">Reinado de Carnaval 2027</div>
                 <div class="card-desc" id="descripcion-carnaval">Inscripción de candidatas. Enlace público, código QR y resultados en vivo.</div>
             </a>
 
-            <div class="card card-registro" onclick="location.href='registro.html'">
-                <span class="card-icon">📝</span>
+            <a class="card card-registro" href="registro.html">
+                <span class="card-icon" aria-hidden="true">📝</span>
                 <div class="card-title">Registro de Habitantes</div>
                 <div class="card-desc">Acceder al formulario oficial de censo territorial del municipio.</div>
-            </div>
+            </a>
 
-            <div class="card card-consulta" onclick="location.href='consulta.html'">
-                <span class="card-icon">🔍</span>
+            <a class="card card-consulta" href="consulta.html">
+                <span class="card-icon" aria-hidden="true">🔍</span>
                 <div class="card-title">Módulo de Consultas</div>
                 <div class="card-desc">Buscador avanzado. Visualizar, filtrar y auditar todos los registros.</div>
-            </div>
+            </a>
 
-            <div class="card" onclick="location.href='juguetes-municipio.html'" style="border-top: 4px solid #d49532;">
-                <span class="card-icon">🎁</span>
+            <a class="card" href="juguetes-municipio.html" style="--modulo-color: #d49532;">
+                <span class="card-icon" aria-hidden="true">🎁</span>
                 <div class="card-title">Juguetes del Municipio</div>
                 <div class="card-desc">Niños de hasta 12 años, planificación de regalos y distribución por comuna y comunidad.</div>
-            </div>
+            </a>
 
-            <div class="card card-estadisticas" onclick="location.href='estadisticas.html'">
-                <span class="card-icon">📊</span>
+            <a class="card card-estadisticas" href="estadisticas.html">
+                <span class="card-icon" aria-hidden="true">📊</span>
                 <div class="card-title">Estadísticas</div>
                 <div class="card-desc">Panel de analíticas, métricas municipales y generación de reportes PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-mi-panel" onclick="location.href='mi-panel.html'" style="border-top: 4px solid #0284c7;">
-                <span class="card-icon">👤</span>
+            <a class="card card-mi-panel" href="mi-panel.html" style="--modulo-color: #0284c7;">
+                <span class="card-icon" aria-hidden="true">👤</span>
                 <div class="card-title">Mi Panel Personal</div>
                 <div class="card-desc">Tu productividad, compromisos urgentes, visitas y tickets en un solo lugar.</div>
-            </div>
+            </a>
 
-            <div class="card card-refugiados" onclick="location.href='refugiados-resultados.html'" style="border-top: 4px solid #b91c1c;">
-                <span class="card-icon">🆘</span>
+            <a class="card card-refugiados" href="refugiados-resultados.html" style="--modulo-color: #b91c1c;">
+                <span class="card-icon" aria-hidden="true">🆘</span>
                 <div class="card-title">Refugiados (Terremoto)</div>
                 <div class="card-desc">Censo en tiempo real de personas que llegan al municipio en calidad de refugiado. Reporte público viralizable, validación CNE, grupo familiar, vulnerabilidad y necesidades. Exporta Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-acopio" onclick="location.href='acopio.html'" style="border-top: 4px solid #16a34a;">
-                <span class="card-icon">📦</span>
+            <a class="card card-acopio" href="acopio.html" style="--modulo-color: #16a34a;">
+                <span class="card-icon" aria-hidden="true">📦</span>
                 <div class="card-title">Centro de Acopio</div>
                 <div class="card-desc">Inventario de donaciones que llegan al municipio. Registra entradas y salidas, controla el stock disponible por artículo en tiempo real y exporta Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-informe" onclick="location.href='informe-empleados-resultados.html'" style="border-top: 4px solid #0a6cb0;">
-                <span class="card-icon">📋</span>
+            <a class="card card-informe" href="informe-empleados-resultados.html" style="--modulo-color: #0a6cb0;">
+                <span class="card-icon" aria-hidden="true">📋</span>
                 <div class="card-title">Informe de Empleados</div>
                 <div class="card-desc">Situación de los empleados por el terremoto: salud, afectación de la vivienda, situación física y psicológica, cargo y recomendaciones. Registra, edita y exporta Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div id="cardConstructorFormularios" class="card hidden" onclick="location.href='constructor-formularios.html'" style="border-top: 4px solid #174b84;">
-                <span class="card-icon">📋</span>
+            <a id="cardConstructorFormularios" class="card hidden" href="constructor-formularios.html" style="--modulo-color: #174b84;">
+                <span class="card-icon" aria-hidden="true">📋</span>
                 <div class="card-title">Constructor de formularios</div>
                 <div class="card-desc">Crea tus preguntas, comparte el enlace y consulta las respuestas con filtros, PDF y Excel.</div>
-            </div>
-            <div class="card card-gforms" onclick="location.href='formularios-google.html'" style="border-top: 4px solid #7c3aed;">
-                <span class="card-icon">📋</span>
+            </a>
+            <a class="card card-gforms" href="formularios-google.html" style="--modulo-color: #7c3aed;">
+                <span class="card-icon" aria-hidden="true">📋</span>
                 <div class="card-title">Formularios de Google</div>
                 <div class="card-desc">Resultados en vivo de los formularios de Google conectados (Caracterización Comuna Terraza de Hugo Chávez): la comunidad en números, gráfico por pregunta, ficha de cada persona, Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card" onclick="location.href='atencion-comunitaria-salud-resultados.html'" style="border-top: 4px solid #0e6cac;">
-                <span class="card-icon">💙</span>
+            <a class="card" href="atencion-comunitaria-salud-resultados.html" style="--modulo-color: #0e6cac;">
+                <span class="card-icon" aria-hidden="true">💙</span>
                 <div class="card-title">Atención Comunitaria en Salud</div>
                 <div class="card-desc">Solicitudes de atención por comuna y comunidad: ficha completa, seguimiento institucional, filtros, Excel y formulario público para compartir.</div>
-            </div>
+            </a>
 
-            <div class="card card-alerta" onclick="location.href='alerta-temprana-resultados.html'" style="border-top: 4px solid #ea580c;">
-                <span class="card-icon">🚨</span>
+            <a class="card card-alerta" href="alerta-temprana-resultados.html" style="--modulo-color: #ea580c;">
+                <span class="card-icon" aria-hidden="true">🚨</span>
                 <div class="card-title">Alerta Temprana</div>
                 <div class="card-desc">Monitoreo meteorológico y reporte de novedades en territorio: estado del tiempo, nivel de cauces, fallas de servicio, árboles caídos, deslizamientos y anegaciones. Formulario público con QR, tablero en vivo, Excel y PDF con fotos.</div>
-            </div>
+            </a>
 
-            <div class="card" onclick="location.href='caminata-navidena-5k-resultados.html'" style="border-top: 4px solid #145c3d;">
-                <span class="card-icon" style="color:#145c3d"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 11 20h7L7 34h14v10h6V34h14L30 20h7Z" fill="currentColor"/></svg></span>
+            <a class="card" href="caminata-navidena-5k-resultados.html" style="--modulo-color: #145c3d;">
+                <span class="card-icon" aria-hidden="true" style="color:#145c3d"><svg width="42" height="42" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 11 20h7L7 34h14v10h6V34h14L30 20h7Z" fill="currentColor"/></svg></span>
                 <div class="card-title">Caminata y Carrera Navideña 5K</div>
                 <div class="card-desc">5 de diciembre de 2026. Inscripción del líder y su grupo familiar, parentesco, modalidad caminata o carrera, discapacidad, tallas de camisa, planillas e informes completos.</div>
-            </div>
+            </a>
 
-            <div class="card" onclick="location.href='caminata-nocturna-5k-resultados.html'" style="border-top: 4px solid #dc2626;">
-                <span class="card-icon">🌙</span>
+            <a class="card" href="caminata-nocturna-5k-resultados.html" style="--modulo-color: #dc2626;">
+                <span class="card-icon" aria-hidden="true">🌙</span>
                 <div class="card-title">1ra Caminata Nocturna 5K</div>
                 <div class="card-desc">Inscripciones a la caminata en conmemoración de Santa Rosa de Lima y el Día Mundial del Corazón. Incluye datos personales y de salud, fotografías, tablero en tiempo real e informes completos en Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-zamurera" onclick="location.href='zamurera-resultados.html'" style="border-top: 4px solid #059669;">
-                <span class="card-icon">🏕️</span>
+            <a class="card card-zamurera" href="zamurera-resultados.html" style="--modulo-color: #059669;">
+                <span class="card-icon" aria-hidden="true">🏕️</span>
                 <div class="card-title">Campamento Temporal</div>
                 <div class="card-desc">Ingreso de personas al Campamento: recepción, jefe de familia y grupo familiar completo (salud, tipo de sangre, situación física/psicológica, fotos). Formulario público con QR, tablero, Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-hogares" onclick="location.href='hogares-solidarios-resultados.html'" style="border-top: 4px solid #0a2351;">
-                <span class="card-icon">🏠</span>
+            <a class="card card-hogares" href="hogares-solidarios-resultados.html" style="--modulo-color: #0a2351;">
+                <span class="card-icon" aria-hidden="true">🏠</span>
                 <div class="card-title">Hogares Solidarios</div>
                 <div class="card-desc">Registro de familias afectadas por el sismo que se mudaron a vivir con familiares o conocidos en Charallave (REP-INF). Asistente de 3 pasos: hospedador, jefes de familia y miembros. Formulario público con QR, tablero, Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-consulta" onclick="location.href='encuesta-resultados.html'" style="border-top: 4px solid #f97316;">
-                <span class="card-icon">🗳️</span>
+            <a class="card card-consulta" href="encuesta-resultados.html" style="--modulo-color: #f97316;">
+                <span class="card-icon" aria-hidden="true">🗳️</span>
                 <div class="card-title">Encuestas Ciudadanas</div>
                 <div class="card-desc">Resultados de las 3 encuestas activas: Consulta Popular (12-Julio), Reorganización del Gobierno y Percepción Ciudadana. Links públicos, códigos QR, exportar PDF/CSV.</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='atencion-social-resultados.html'" style="border-top: 4px solid #0a6cb0;">
-                <span class="card-icon">🤝</span>
+            <a class="card card-tickets" href="atencion-social-resultados.html" style="--modulo-color: #0a6cb0;">
+                <span class="card-icon" aria-hidden="true">🤝</span>
                 <div class="card-title">Atención Social</div>
                 <div class="card-desc">Panel de resultados (solo administradores). El formulario es público, se envía por QR o enlace: pide nombre, apellido, cédula, teléfono, fecha de nacimiento (con la edad calculada) y si tiene responsabilidad política, con cuál y a qué comunidad pertenece. Al poner la cédula se llena sola con el CNE.</div>
-            </div>
-            <div class="card card-tickets" role="link" tabindex="0" onclick="location.href='asistencia-biblia-panel.html'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='asistencia-biblia-panel.html'}" style="border-top: 4px solid #135f92;">
-                <div class="card-icon">📋</div>
+            </a>
+            <a class="card card-tickets" href="asistencia-biblia-panel.html" style="--modulo-color: #135f92;">
+                <div class="card-icon" aria-hidden="true">📋</div>
                 <div class="card-title">Asistencia Biblia</div>
                 <div class="card-desc">Formulario público, enlace y código QR; resultados de asistencia en tiempo real.</div>
-            </div>
+            </a>
 
-            <div class="card card-procoine" onclick="location.href='procoine-resultados.html'" style="border-top: 4px solid #db2777;">
-                <span class="card-icon">📌</span>
+            <a class="card card-procoine" href="procoine-resultados.html" style="--modulo-color: #db2777;">
+                <span class="card-icon" aria-hidden="true">📌</span>
                 <div class="card-title">Inscripción en PROCOINE</div>
                 <div class="card-desc">Inscripción de estudiantes al Programa de Cupos Institucionales: datos del representante y del estudiante, institución donde estudia y donde requiere el cupo. Formulario público con QR, tablero en vivo, Excel, resumen en PDF y el formulario completo de cada inscrito en PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-sectores.html'" style="border-top: 4px solid #0a2351;">
-                <span class="card-icon">📊</span>
+            <a class="card card-tickets" href="1x10-sectores.html" style="--modulo-color: #0a2351;">
+                <span class="card-icon" aria-hidden="true">📊</span>
                 <div class="card-title">1x10 por sectores</div>
                 <div class="card-desc">Los siete 1x10 juntos y en vivo: cuantos jefes lleva cada sector, cuanta gente tienen cargada y a quien le falta completar sus 10. Con filtros por sector, parroquia y comuna, y descarga en Excel y PDF.</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-resultados.html'" style="border-top: 4px solid #E30613;">
-                <span class="card-icon">📣</span>
+            <a class="card card-tickets" href="1x10-resultados.html" style="--modulo-color: #E30613;">
+                <span class="card-icon" aria-hidden="true">📣</span>
                 <div class="card-title">Movilizacion 1x10</div>
                 <div class="card-desc">Ver jefes registrados con sus 10 afines, filtros por comuna/centro electoral y exportar PDF/CSV de movilizacion. (El link publico para los jefes es tinyurl.com/1x10cr2026).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-asistencia.html'" style="border-top: 4px solid #16823b;">
-                <span class="card-icon">📞</span>
+            <a class="card card-tickets" href="1x10-asistencia.html" style="--modulo-color: #16823b;">
+                <span class="card-icon" aria-hidden="true">📞</span>
                 <div class="card-title">Consulta Popular 18 de Octubre</div>
                 <div class="card-desc">Asignar comuna y comunidad a cada jefe de calle, consultar personas por centro electoral y ver en vivo quién votó y quién falta por comuna y comunidad. Trae el enlace público para que cada persona marque si asistió (tinyurl.com/voto1x10cr2026), sin anotar preferencias de voto.</div>
-            </div>
-            <div class="card card-tickets" onclick="location.href='1x10-seguimiento.html'" style="border-top: 4px solid #0a2351;">
-                <span class="card-icon">📊</span>
+            </a>
+            <a class="card card-tickets" href="1x10-seguimiento.html" style="--modulo-color: #0a2351;">
+                <span class="card-icon" aria-hidden="true">📊</span>
                 <div class="card-title">Seguimiento de registros 1x10</div>
                 <div class="card-desc">Totales en vivo por comuna y centro, rangos de 15 a 35 años y de 36 en adelante, cantidades fuera del 1x10 e informe PDF.</div>
-            </div>
-            <div class="card card-tickets" onclick="location.href='asistencia-centros.html'" style="border-top: 4px solid #16823b;">
-                <span class="card-icon" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 12l2 2 5-5M8 18h8"/></svg></span>
+            </a>
+            <a class="card card-tickets" href="asistencia-centros.html" style="--modulo-color: #16823b;">
+                <span class="card-icon" aria-hidden="true" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 12l2 2 5-5M8 18h8"/></svg></span>
                 <div class="card-title">Asistencia por comuna y comunidad</div>
                 <div class="card-desc">Generar listas de los centros registrados en el 1x10, filtrar por comuna y comunidad, marcar Sí / No / Pendiente y descargar PDF o Excel por centro.</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-empleados-resultados.html'" style="border-top: 4px solid #d97706;">
-                <span class="card-icon">👥</span>
+            <a class="card card-tickets" href="1x10-empleados-resultados.html" style="--modulo-color: #d97706;">
+                <span class="card-icon" aria-hidden="true">👥</span>
                 <div class="card-title">1x10 Empleados Alcaldia</div>
                 <div class="card-desc">Mismo sistema 1x10 pero para empleados de la Alcaldia (data separada de la publica). Link publico: tinyurl.com/1x10empleadoscr2026 (genera al pushear).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-cristianos-resultados.html'" style="border-top: 4px solid #7c3aed;">
-                <span class="card-icon">🙏</span>
+            <a class="card card-tickets" href="1x10-cristianos-resultados.html" style="--modulo-color: #7c3aed;">
+                <span class="card-icon" aria-hidden="true">🙏</span>
                 <div class="card-title">1x10 Cristianos</div>
                 <div class="card-desc">Sistema 1x10 dedicado a Cristianos (data separada). Link publico para los jefes: tinyurl.com/1x10cristianoscr2026 (crear TinyURL).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-abuelos-resultados.html'" style="border-top: 4px solid #0891b2;">
-                <span class="card-icon">👴</span>
+            <a class="card card-tickets" href="1x10-abuelos-resultados.html" style="--modulo-color: #0891b2;">
+                <span class="card-icon" aria-hidden="true">👴</span>
                 <div class="card-title">1x10 Abuelos</div>
                 <div class="card-desc">Sistema 1x10 dedicado a Abuelos (data separada). Link publico para los jefes: tinyurl.com/1x10abueloscr2026 (crear TinyURL).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-salud-resultados.html'" style="border-top: 4px solid #059669;">
-                <span class="card-icon">🏥</span>
+            <a class="card card-tickets" href="1x10-salud-resultados.html" style="--modulo-color: #059669;">
+                <span class="card-icon" aria-hidden="true">🏥</span>
                 <div class="card-title">1x10 Salud</div>
                 <div class="card-desc">Sistema 1x10 dedicado al personal del sector salud (data separada). Link publico para los jefes: tinyurl.com/1x10saludcr2026 (crear TinyURL).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='1x10-educacion-resultados.html'" style="border-top: 4px solid #7c3aed;">
-                <span class="card-icon">📚</span>
+            <a class="card card-tickets" href="1x10-educacion-resultados.html" style="--modulo-color: #7c3aed;">
+                <span class="card-icon" aria-hidden="true">📚</span>
                 <div class="card-title">1x10 Educación</div>
                 <div class="card-desc">Sistema 1x10 dedicado al personal del sector educación (data separada). Link publico para los jefes: tinyurl.com/1x10educacioncr2026 (crear TinyURL).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='mensajeria.html'" style="border-top: 4px solid #25D366;">
-                <span class="card-icon">📲</span>
+            <a class="card card-tickets" href="mensajeria.html" style="--modulo-color: #25D366;">
+                <span class="card-icon" aria-hidden="true">📲</span>
                 <div class="card-title">Mensajeria WhatsApp 1x10</div>
                 <div class="card-desc">Escribele por WhatsApp a cada jefe o afin registrado en los 1x10 (publico, empleados y cristianos/abuelos) que tenga telefono. Mensaje con plantilla {nombre}, buscador y filtros. Abre el chat listo para enviar (wa.me, sin costo).</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='empleados-sin-1x10.html'" style="border-top: 4px solid #E30613;">
-                <span class="card-icon">📋</span>
+            <a class="card card-tickets" href="empleados-sin-1x10.html" style="--modulo-color: #E30613;">
+                <span class="card-icon" aria-hidden="true">📋</span>
                 <div class="card-title">Empleados sin 1x10</div>
                 <div class="card-desc">Cruza el personal de la Alcaldia (sistema de asistencia) contra TODOS los 1x10 y muestra en tiempo real quien falta por registrarse, con sus datos y boton de WhatsApp para llamarlos. Cuando hacen su 1x10 desaparecen solos de la lista.</div>
-            </div>
+            </a>
 
-            <div class="card card-compromisos" onclick="location.href='compromisos.html'" style="border-top: 4px solid #d97706;">
-                <span class="card-icon">🎯</span>
+            <a class="card card-compromisos" href="compromisos.html" style="--modulo-color: #d97706;">
+                <span class="card-icon" aria-hidden="true">🎯</span>
                 <div class="card-title">Compromisos Pendientes</div>
                 <div class="card-desc">Seguimiento de promesas/pendientes registrados en bitácoras de visita. Vencidos, abiertos y cumplidos.</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='tickets.html'" style="border-top: 4px solid #ef4444;">
-                <span class="card-icon">🎫</span>
+            <a class="card card-tickets" href="tickets.html" style="--modulo-color: #ef4444;">
+                <span class="card-icon" aria-hidden="true">🎫</span>
                 <div class="card-title">Tickets y Reclamos</div>
                 <div class="card-desc">Gestión de reclamos ciudadanos por categoría (agua, luz, salud, seguridad, etc.) con flujo abierto → gestión → resuelto.</div>
-            </div>
+            </a>
 
-            <div class="card card-constancias" onclick="location.href='constancias.html'" style="border-top: 4px solid #7c3aed;">
-                <span class="card-icon">📄</span>
+            <a class="card card-constancias" href="constancias.html" style="--modulo-color: #7c3aed;">
+                <span class="card-icon" aria-hidden="true">📄</span>
                 <div class="card-title">Constancias y Notificaciones</div>
                 <div class="card-desc">Genere documentos oficiales con plantillas: residencia, llamado de atención, felicitación, notificación de bono, autorizaciones.</div>
-            </div>
+            </a>
 
-            <div class="card card-equipos" onclick="location.href='equipos.html'" style="border-top: 4px solid #4f46e5;">
-                <span class="card-icon">🗂️</span>
+            <a class="card card-equipos" href="equipos.html" style="--modulo-color: #4f46e5;">
+                <span class="card-icon" aria-hidden="true">🗂️</span>
                 <div class="card-title">Equipos Políticos</div>
                 <div class="card-desc">Estructura política del municipio (Jefes de UBCH, CCBI, CBBI, equipos municipal/parroquiales/comunal, JPSUV, salas de autogobierno) importada de EQUIPOS.xlsx. Buscador por equipo, WhatsApp y exportación a Excel.</div>
-            </div>
+            </a>
 
-            <div class="card card-tickets" onclick="location.href='equipos-sin-1x10.html'" style="border-top: 4px solid #E30613;">
-                <span class="card-icon">🔎</span>
+            <a class="card card-tickets" href="equipos-sin-1x10.html" style="--modulo-color: #E30613;">
+                <span class="card-icon" aria-hidden="true">🔎</span>
                 <div class="card-title">Equipos sin 1x10</div>
                 <div class="card-desc">Cruza los Equipos Políticos contra TODOS los 1x10 y muestra en tiempo real quién de la estructura aún no ha hecho su 1x10, con teléfono, botón de WhatsApp y exportación a Excel/PDF.</div>
-            </div>
+            </a>
 
-            <div id="cardMigracion" class="card card-migracion hidden" onclick="location.href='migrador.html'">
-                <span class="card-icon">🚀</span>
+            <a id="cardMigracion" class="card card-migracion hidden" href="migrador.html">
+                <span class="card-icon" aria-hidden="true">🚀</span>
                 <div class="card-title">Migración Masiva</div>
                 <div class="card-desc">Carga de base de datos externa desde archivos Excel/CSV. (Solo Carlos).</div>
-            </div>
+            </a>
 
-            <div id="cardRespaldo" class="card card-respaldo hidden" onclick="location.href='respaldo.html'">
-                <span class="card-icon">🗄️</span>
+            <a id="cardRespaldo" class="card card-respaldo hidden" href="respaldo.html">
+                <span class="card-icon" aria-hidden="true">🗄️</span>
                 <div class="card-title">Bóveda de Respaldo</div>
                 <div class="card-desc">Salud del servidor y descargas de seguridad absolutas. (Solo Carlos).</div>
-            </div>
+            </a>
 
-            <div id="cardGestionTerritorial" class="card hidden" onclick="location.href='gestion-territorial.html'" style="border-top: 4px solid #d4a017;">
-                <span class="card-icon">🗺️</span>
+            <a id="cardGestionTerritorial" class="card hidden" href="gestion-territorial.html" style="--modulo-color: #d4a017;">
+                <span class="card-icon" aria-hidden="true">🗺️</span>
                 <div class="card-title">Gestión Territorial</div>
                 <div class="card-desc">Editar manualmente comunas y asignación de comunidades. Crear, renombrar, mover. (Solo Carlos).</div>
-            </div>
+            </a>
 
-            <div id="cardActualizadorCNE" class="card hidden" onclick="location.href='actualizador-cne.html'" style="border-top: 4px solid #0e7490;">
-                <span class="card-icon">🆔</span>
+            <a id="cardActualizadorCNE" class="card hidden" href="actualizador-cne.html" style="--modulo-color: #0e7490;">
+                <span class="card-icon" aria-hidden="true">🆔</span>
                 <div class="card-title">Actualizador CNE (Batch)</div>
                 <div class="card-desc">Corre 150 consultas/hora al padrón electoral para corregir nombres, apellidos y fecha de nacimiento de todos los habitantes. (Solo Carlos).</div>
-            </div>
+            </a>
 
-            <div id="cardVerificador" class="card card-verificador hidden" onclick="location.href='verificador.html'" style="border-top: 4px solid #ffd700;">
-                <span class="card-icon">🗂️</span>
+            <a id="cardVerificador" class="card card-verificador hidden" href="verificador.html" style="--modulo-color: #ffd700;">
+                <span class="card-icon" aria-hidden="true">🗂️</span>
                 <div class="card-title">Verificador de Base de Datos</div>
                 <div class="card-desc">Vista tipo Excel para inspeccionar y corregir la base completa, celda por celda.</div>
-            </div>
+            </a>
 
-            <div id="cardDashboard" class="card card-dashboard hidden" onclick="location.href='dashboard-ejecutivo.html'" style="border-top: 4px solid #003366;">
-                <span class="card-icon">📊</span>
+            <a id="cardDashboard" class="card card-dashboard hidden" href="dashboard-ejecutivo.html" style="--modulo-color: #003366;">
+                <span class="card-icon" aria-hidden="true">📊</span>
                 <div class="card-title">Dashboard Ejecutivo</div>
                 <div class="card-desc">Vista institucional formal con indicadores clave por comuna para reuniones de la Alcaldesa.</div>
-            </div>
+            </a>
 
-            <div id="cardMapa" class="card card-mapa hidden" onclick="location.href='mapa.html'" style="border-top: 4px solid #16a34a;">
-                <span class="card-icon">🗺️</span>
+            <a id="cardMapa" class="card card-mapa hidden" href="mapa.html" style="--modulo-color: #16a34a;">
+                <span class="card-icon" aria-hidden="true">🗺️</span>
                 <div class="card-title">Mapa Territorial</div>
                 <div class="card-desc">Geolocalización de hogares censados sobre OpenStreetMap. Filtros por comuna, vulnerabilidad y voto.</div>
-            </div>
+            </a>
 
-            <div id="cardAuditoria" class="card card-auditoria hidden" onclick="location.href='auditoria.html'" style="border-top: 4px solid #6b7280;">
-                <span class="card-icon">📜</span>
+            <a id="cardAuditoria" class="card card-auditoria hidden" href="auditoria.html" style="--modulo-color: #6b7280;">
+                <span class="card-icon" aria-hidden="true">📜</span>
                 <div class="card-title">Auditoría de Cambios</div>
                 <div class="card-desc">Historial completo de cada modificación: quién, cuándo, qué campo, valor anterior y nuevo. Trazabilidad legal.</div>
-            </div>
+            </a>
 
         </div>
     </div>
