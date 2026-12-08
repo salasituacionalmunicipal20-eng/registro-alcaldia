@@ -100,18 +100,26 @@ const agenda={
   responsable:{...actividad,actividad:'Actividad otro responsable',unidad:'Otra dirección'}
 };
 async function probarConsolidado({datos={correo,filtros,ids:['primero','segundo']},statusAdmin=200,
-  fotosDisponibles=evidencias,tokenSesion=token}={}){
+  fotosDisponibles=evidencias,tokenSesion=token,agendaDePrueba=agenda,conEnlaces=false}={}){
   let correoEnviado;
+  let bytesGuardados=0;
   const lecturas=[];
   const envConsolidado={GESTIONP_CORREO_FIRMA:'firma para pruebas',ASSETS:{fetch:async()=>new Response(logo)}};
+  if(conEnlaces)envConsolidado.ARCHIVOS_REPORTES={
+    iniciar:trabajo=>trabajo(),
+    guardar:async pdf=>{
+      bytesGuardados=pdf.byteLength;
+      return 'https://gestionp.alcaldiadecharallave.com/api/reportes/archivo/'+('x'.repeat(43));
+    }
+  };
   const app=crearServidor({databaseURL},async (direccion,opciones)=>{
     const url=new URL(direccion);
     if(url.origin===databaseURL){
       assert.equal(url.searchParams.get('auth'),token);
       lecturas.push(url.pathname);
       if(url.pathname==='/gestionp/usuarios.json')return Response.json({}, {status:statusAdmin});
-      if(url.pathname==='/gestionp/agenda.json')return Response.json(agenda);
-      assert.match(url.pathname,/^\/gestionp\/(reportes|fotos)\/(primero|segundo)\.json$/);
+      if(url.pathname==='/gestionp/agenda.json')return Response.json(agendaDePrueba);
+      assert.match(url.pathname,/^\/gestionp\/(reportes|fotos)\/(primero|segundo|carga-\d+)\.json$/);
       return Response.json(url.pathname.startsWith('/gestionp/fotos/')?fotosDisponibles:reporte);
     }
     correoEnviado=JSON.parse(opciones.body);
@@ -120,7 +128,7 @@ async function probarConsolidado({datos={correo,filtros,ids:['primero','segundo'
   const resultado=await app.fetch(new Request(new URL('/api/reportes/enviar-consolidado',ruta),{
     method:'POST',headers:tokenSesion?{Authorization:'Bearer '+tokenSesion}:{},body:JSON.stringify(datos)
   }),envConsolidado);
-  return {status:resultado.status,lecturas,correoEnviado};
+  return {status:resultado.status,lecturas,correoEnviado,bytesGuardados,resultado:await resultado.json()};
 }
 
 const consolidado=await probarConsolidado();
@@ -143,3 +151,31 @@ assert.equal((await probarConsolidado({tokenSesion:''})).status,401);
 assert.equal((await probarConsolidado({fotosDisponibles:evidencias.slice(0,3)})).status,422);
 assert.equal((await probarConsolidado({datos:{correo,filtros,ids:Array(MAX_REPORTES_CORREO+1).fill('primero')}})).status,413);
 console.log('Consolidado: filtros en el servidor, selección exacta, cuatro páginas, límites y permisos verificados.');
+
+function registrosDeCarga(cantidad) {
+  return Object.fromEntries(Array.from({length:cantidad},(_,i)=>['carga-'+i,{...agenda.primero,actividad:'Actividad '+i}]));
+}
+
+async function verificarEnlace(cantidad,fotosDisponibles) {
+  const agendaDePrueba=registrosDeCarga(cantidad);
+  const casos=await probarConsolidado({datos:{correo,filtros,ids:Object.keys(agendaDePrueba)},agendaDePrueba,fotosDisponibles,conEnlaces:true});
+  assert.equal(casos.status,200);
+  assert.equal(casos.resultado.modo,'enlace');
+  assert.deepEqual(casos.correoEnviado.to,[correo]);
+  assert(!casos.correoEnviado.attachments?.length);
+  assert.match(casos.correoEnviado.html,/Descargar PDF completo/);
+  assert.match(casos.correoEnviado.text,/api\/reportes\/archivo\/[A-Za-z0-9_-]{43}/);
+  assert.match(casos.correoEnviado.text,/48 horas/);
+  return casos.bytesGuardados;
+}
+
+const limite=15*1024*1024;
+assert(await verificarEnlace(MAX_REPORTES_CORREO+1,evidencias)<limite);
+const jpg=Buffer.from(foto,'base64url');
+const segmento=Buffer.alloc(60004,65);
+segmento.set([255,254]);
+segmento.writeUInt16BE(segmento.length-2,2);
+const jpegGrande=Buffer.concat([jpg.subarray(0,-2),...Array(4).fill(segmento),jpg.subarray(-2)]).toString('base64url');
+assert(jpegGrande.length<350000);
+assert(await verificarEnlace(17,Array(4).fill(jpegGrande))>limite);
+console.log('Enlaces: envío validado por cantidad de reportes y, por separado, por tamaño real del PDF.');

@@ -163,12 +163,12 @@ function pintarReportes(actividades=ordenarAgenda(agenda),actualizarOpciones=fal
   }
   const filtros=filtrosReportes();
   const reportes=filtrarReportes(actividades,filtros,rol,miembro);
-  const excede=reportes.length>MAX_REPORTES_CORREO;
   $('reportes-resumen').textContent=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
   $('limpiar-filtros-reportes').hidden=!Object.values(filtros).some(Boolean);
   $('descargar-consolidado').disabled=!reportes.length||sesionDescargaReportes===ui;
-  $('enviar-consolidado').disabled=!reportes.length||excede;
-  $('limite-reportes').textContent=excede?'Acota los filtros a '+MAX_REPORTES_CORREO+' reportes para enviarlos por correo.':'';
+  $('enviar-consolidado').disabled=!reportes.length;
+  $('limite-reportes').textContent=reportes.length>MAX_REPORTES_CORREO
+    ?'El PDF completo se enviará mediante un enlace temporal.':'';
   $('vacio-reportes').hidden=!!reportes.length;
   $('texto-vacio-reportes').textContent=permitidos.length
     ?'No hay reportes que coincidan con estos filtros.':'Todavía no hay actividades reportadas.';
@@ -510,9 +510,25 @@ guardar(correoAgendaForm,async f=>{
 });
 
 guardar(correoConsolidadoForm,async f=>{
-  const sesion=ui,correo=f.correo.trim();
-  await solicitarEnvio('/api/reportes/enviar-consolidado',{correo,...consolidadoParaCorreo});
-  if(sesion===ui)$('estado-exportacion-reportes').textContent='Reportes enviados a '+correo+'.';
+  const sesion=ui,correo=f.correo.trim(),estadoEnvio=$('correo-consolidado-estado');
+  const mensaje='No se pudo confirmar el envío. Revisa tu correo antes de volver a intentarlo.';
+  estadoEnvio.textContent='Preparando el PDF…';
+  try{
+    const inicio=await peticionAutorizada('/api/reportes/enviar-consolidado',{correo,...consolidadoParaCorreo},mensaje);
+    const {id}=await inicio.json();
+    if(inicio.status!==202||typeof id!=='string')throw new Error(mensaje);
+    let resultado;
+    const fin=Date.now()+6*60*1000;
+    do{
+      await new Promise(resolve=>setTimeout(resolve,2000));
+      if(sesion!==ui)return;
+      resultado=await peticionAutorizada('/api/reportes/estado-consolidado',{id},mensaje);
+    }while(resultado.status===202&&Date.now()<fin);
+    const final=await resultado.json();
+    if(!final.ok)throw new Error(mensaje);
+    if(sesion===ui)$('estado-exportacion-reportes').textContent=
+      (final.modo==='enlace'?'Enlace del PDF enviado a ':'Reportes enviados a ')+correo+'.';
+  }finally{if(sesion===ui)estadoEnvio.textContent='';}
 });
 
 guardar(restablecerUsuarioForm,async()=>{
@@ -620,7 +636,7 @@ $('descargar-consolidado').onclick=async()=>{
 $('enviar-consolidado').onclick=()=>{
   const filtros=filtrosReportes();
   const reportes=filtrarReportes(ordenarAgenda(agenda),filtros,rol,miembro);
-  if(!cargada||!reportes.length||reportes.length>MAX_REPORTES_CORREO)return;
+  if(!cargada||!reportes.length)return;
   consolidadoParaCorreo={filtros,ids:reportes.map(a=>a.id)};
   correoConsolidadoForm.reset();
   const ficha=$('correo-consolidado-filtros');
@@ -629,7 +645,8 @@ $('enviar-consolidado').onclick=()=>{
     ['Municipio',filtros.municipio],['Responsable',filtros.responsable]])if(valor)par(ficha,campo,valor);
   ficha.hidden=!ficha.childElementCount;
   const total=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
-  $('correo-consolidado-resumen').textContent='Se adjuntará un solo PDF con '+total+' y sus fotos.';
+  $('correo-consolidado-resumen').textContent='Se generará un solo PDF con '+total
+    +' y sus fotos. Si supera el límite de adjuntos, enviaremos un enlace que vence en 48 horas.';
   dialogo('correo-consolidado');
 };
 $('enviar-agenda').onclick=()=>{

@@ -57,8 +57,13 @@
     }
 
     .sala-vista :is(.card, .kpi, .stat-card, .panel, .filtro-card, .tabla-card) {
-        border-radius: 12px;
+        border-radius: 16px;
         min-inline-size: 0;
+    }
+
+    .sala-vista .sala-cabecera-panel.sala-cabecera-clara {
+        background: linear-gradient(145deg, #fff2e8, #fff 76%);
+        border-block-start-color: #b7542b;
     }
 
     .sala-vista .sala-tabla-desplazable {

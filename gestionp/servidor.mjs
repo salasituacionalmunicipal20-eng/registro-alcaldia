@@ -146,19 +146,22 @@ function correoAgenda(correo,pdf,dia,total) {
   };
 }
 
-function correoReportes(correo,pdf,fecha,total) {
+function correoReportes(correo,pdf,fecha,total,descarga) {
   const titulo='Reportes de actividades municipales';
-  const enlace=SITIO+'/?vista=reportes';
+  const enlace=descarga||SITIO+'/?vista=reportes';
   const cantidad=new Intl.NumberFormat('es-VE').format(total)+(total===1?' reporte':' reportes');
-  const introduccion='Adjuntamos un solo PDF con '+cantidad+' según los filtros seleccionados en Gestión Municipal.';
-  const nota='El documento incluye el detalle y las cuatro fotos de cada actividad.';
+  const introduccion=descarga
+    ?'Ya puedes descargar un solo PDF con '+cantidad+' según los filtros seleccionados en Gestión Municipal.'
+    :'Adjuntamos un solo PDF con '+cantidad+' según los filtros seleccionados en Gestión Municipal.';
+  const nota='El documento incluye el detalle y las cuatro fotos de cada actividad.'
+    +(descarga?' El enlace vence 48 horas después del envío.':'');
   return {
     from:remitenteMunicipal,to:[correo],subject:titulo+' · '+hoy(fecha),
-    attachments:[adjuntoPdf(pdf,nombrePdfReportes(fecha))],
+    ...(descarga?{}:{attachments:[adjuntoPdf(pdf,nombrePdfReportes(fecha))]}),
     text:[introduccion,nota,enlace].join('\n\n'),
     html:plantillaCorreo({
       titulo,contenido:`<p style="margin:0 0 24px;color:#31485b;line-height:1.5">${escapar(introduccion)}</p>`,
-      boton:'Abrir Reportes',enlace,nota
+      boton:descarga?'Descargar PDF completo':'Abrir Reportes',enlace,nota
     })
   };
 }
@@ -293,7 +296,8 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
     const {filtros,ids}=datos;
     if(!validarFiltros(filtros)||!['municipio','responsable'].every(c=>typeof filtros[c]==='string'&&filtros[c].length<=325)
       ||!Array.isArray(ids)||!ids.length)return respuesta(400,'Revisa los filtros de Reportes y vuelve a intentarlo.');
-    if(ids.length>MAX_REPORTES_CORREO)return respuesta(413,'Acota los filtros a '+MAX_REPORTES_CORREO+' reportes para enviar el PDF.');
+    if(!env.ARCHIVOS_REPORTES&&ids.length>MAX_REPORTES_CORREO)
+      return respuesta(413,'El envío de enlaces temporales no está disponible.');
     if(ids.some(id=>typeof id!=='string'||!/^[\w-]{1,128}$/.test(id)))return respuesta(400,'La selección de reportes no es válida.');
     if(!env.GESTIONP_CORREO_FIRMA)return respuesta(502,REPORTES_NO_ENVIADOS);
     const mensajePermiso='No tienes permiso para enviar estos reportes.';
@@ -307,7 +311,15 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
       const solicitados=new Set(ids);
       if(seleccion.length!==ids.length||seleccion.some(a=>!solicitados.has(a.id)))
         return respuesta(409,'La lista de reportes cambió. Cierra el formulario y vuelve a abrirlo.');
+      const trabajo=()=>completarConsolidado(seleccion,correo,token,env,mensajePermiso);
+      return env.ARCHIVOS_REPORTES?env.ARCHIVOS_REPORTES.iniciar(trabajo):await trabajo();
+    }catch{
+      return respuesta(502,REPORTES_NO_ENVIADOS);
+    }
+  }
 
+  async function completarConsolidado(seleccion,correo,token,env,mensajePermiso) {
+    try{
       const consolidado=crearPdfConsolidado(await leerLogo(env));
       let bytesFotos=0;
       for(let i=0;i<seleccion.length;i+=2){
@@ -320,14 +332,19 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
           const [reporte,fotos]=await Promise.all(lecturas.map(r=>r.json()));
           if(!reporte)return respuesta(409,'Un reporte ya no está disponible. Actualiza la lista.');
           for(const foto of Object.values(fotos||{}))if(typeof foto==='string')bytesFotos+=foto.length*0.75;
-          if(bytesFotos>MAX_BYTES_ADJUNTO)return respuesta(413,ADJUNTO_DEMASIADO_GRANDE);
+          if(!env.ARCHIVOS_REPORTES&&bytesFotos>MAX_BYTES_ADJUNTO)return respuesta(413,ADJUNTO_DEMASIADO_GRANDE);
           consolidado.agregar({actividad,reporte,fotos});
         }
       }
       const pdf=consolidado.finalizar();
-      if(pdf.byteLength>MAX_BYTES_ADJUNTO)return respuesta(413,ADJUNTO_DEMASIADO_GRANDE);
-      const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoReportes(correo,pdf,Date.now(),seleccion.length));
-      return enviado?respuesta(200):respuesta(502,REPORTES_NO_ENVIADOS);
+      const grande=seleccion.length>MAX_REPORTES_CORREO||pdf.byteLength>MAX_BYTES_ADJUNTO;
+      if(grande&&!env.ARCHIVOS_REPORTES)return respuesta(413,ADJUNTO_DEMASIADO_GRANDE);
+      const fecha=Date.now();
+      const descarga=grande?await env.ARCHIVOS_REPORTES.guardar(pdf):undefined;
+      const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoReportes(correo,pdf,fecha,seleccion.length,descarga));
+      return enviado?Response.json({ok:true,modo:grande?'enlace':'adjunto'},{
+        headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
+      }):respuesta(502,REPORTES_NO_ENVIADOS);
     }catch(error){
       if(error instanceof FotosReporteInvalidas)return respuesta(422,error.message);
       return respuesta(502,REPORTES_NO_ENVIADOS);

@@ -1,0 +1,24 @@
+[Unit]
+Description=Gestión Municipal: PDF consolidado y descargas temporales
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gestionpreport
+Group=gestionpreport
+StateDirectory=gestionp-reportes
+StateDirectoryMode=0700
+ExecStart=/opt/node-v24.22.0-linux-x64/bin/node --max-old-space-size=144 /opt/gestionp-reportes/servicio.cjs
+Restart=on-failure
+RestartSec=3
+MemoryMax=230M
+CPUWeight=20
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

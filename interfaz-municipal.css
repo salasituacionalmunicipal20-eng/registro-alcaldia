@@ -1,0 +1,113 @@
+@media screen {
+  [data-panel-municipal] {
+    --municipal-lienzo: #f8f7f5;
+    --municipal-papel: #fff;
+    --municipal-borde: #e7e1dc;
+    --municipal-tinta: #242121;
+    --municipal-acento: #a8401b;
+    --municipal-suave: #fff0e7;
+    --municipal-sombra: 0 2px 8px #33281a07, 0 9px 22px #33281a06;
+  }
+
+  [data-panel-municipal="gestion"],
+  [data-panel-municipal="sala"],
+  [data-panel-municipal="protcivil"] {
+    background-color: var(--municipal-lienzo);
+  }
+
+  [data-panel-municipal="gestion"] {
+    --fondo: var(--municipal-lienzo);
+    --borde: var(--municipal-borde);
+    --verde: var(--municipal-acento);
+    --verde-oscuro: #813114;
+    --verde-suave: var(--municipal-suave);
+    --radio: 16px;
+  }
+  [data-panel-municipal="gestion"] .marca {
+    color: var(--marino);
+    background: var(--papel);
+    border-bottom: 1px solid var(--municipal-borde);
+  }
+  [data-panel-municipal="gestion"] .institucion span { color: var(--muted); }
+  [data-panel-municipal="gestion"] .rol-cuenta { color: var(--municipal-acento); }
+  [data-panel-municipal="gestion"] .cuenta #salir {
+    color: var(--marino);
+    background: var(--papel);
+    border-color: var(--municipal-borde);
+  }
+  [data-panel-municipal="gestion"] .cuenta #salir:hover { background: var(--municipal-lienzo); }
+  [data-panel-municipal="gestion"] :focus-visible { outline-color: var(--municipal-acento); }
+  [data-panel-municipal="gestion"] .navegacion [aria-current] {
+    color: #fff;
+    background: var(--marino);
+    border-radius: 999px;
+    box-shadow: none;
+  }
+  [data-panel-municipal="gestion"] .indicadores > :first-child {
+    background: linear-gradient(120deg,#fff1e8,#fff8f2);
+  }
+  [data-panel-municipal="gestion"] .indicadores > :first-child :is(dt,dd) { color: #7b3219; }
+  [data-panel-municipal="gestion"] .panel { box-shadow: var(--municipal-sombra); }
+  [data-panel-municipal="gestion"] .etiqueta:is([data-estado="ejecutada"],[data-estado="reportada"]) {
+    background: #e7f4ef;
+  }
+
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .dashboard-grid > .card:not(.card-carnaval,.card-respaldo) {
+    background: var(--municipal-papel);
+    border-color: var(--municipal-borde);
+    border-radius: 16px;
+    box-shadow: var(--municipal-sombra);
+  }
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .dashboard-grid > .card:not(.card-carnaval,.card-respaldo):hover {
+    border-color: #b85c34;
+    box-shadow: 0 8px 22px #572c1615;
+  }
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header {
+    border-radius: 16px;
+    box-shadow: var(--municipal-sombra);
+  }
+
+  html:not([data-theme="dark"]) [data-panel-municipal="civil"] {
+    --bg: var(--municipal-lienzo);
+  }
+  html:not([data-theme="dark"]) [data-panel-municipal="civil"] .stats > .stat:first-child {
+    background: var(--municipal-suave);
+    border-color: #edcdbd;
+  }
+  html:not([data-theme="dark"]) [data-panel-municipal="civil"] .stats > .stat:first-child :is(b,span) {
+    color: #7b3219;
+  }
+
+  [data-panel-municipal="prensa"] .panel-cuerpo :is(.carton,.resumen-kpi) {
+    border-radius: 16px;
+  }
+  html:not([data-theme="dark"]) [data-panel-municipal="prensa"] .panel-barra {
+    border-block-end-color: var(--municipal-borde);
+  }
+  :root[data-theme="light"] [data-panel-municipal="control"] {
+    --fondo: var(--municipal-lienzo);
+    --acento: var(--municipal-acento);
+    --acento-tinta: var(--municipal-acento);
+    --acento-suave: var(--municipal-suave);
+    --radio: 16px;
+  }
+}
+
+@media screen and (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) [data-panel-municipal="control"] {
+    --fondo: var(--municipal-lienzo);
+    --acento: var(--municipal-acento);
+    --acento-tinta: var(--municipal-acento);
+    --acento-suave: var(--municipal-suave);
+    --radio: 16px;
+  }
+  :root:not([data-theme="dark"]) [data-panel-municipal="salud"] {
+    --bg: var(--municipal-lienzo);
+    --line: var(--municipal-borde);
+    --r: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-panel-municipal] :is(.card,.carton,.tarjeta,.panel) { transition: none; }
+}

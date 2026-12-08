@@ -9,6 +9,7 @@ const destino=await mkdtemp(join(tmpdir(),'gestionp-pages-'));
 const archivos=[
   ['gestionp/index.html','index.html'],['gestionp/app.mjs','gestionp/app.mjs'],
   ['gestionp/datos.mjs','gestionp/datos.mjs'],['gestionp/estilo.css','gestionp/estilo.css'],
+  ['interfaz-municipal.css','interfaz-municipal.css'],
   ['formularios-firebase.js','formularios-firebase.js'],['reinado-carnaval-foto.mjs','reinado-carnaval-foto.mjs'],
   ['reinado-carnaval-datos.mjs','reinado-carnaval-datos.mjs'],['logos/cristobal-rojas.png','logos/cristobal-rojas.png']
 ];
@@ -33,7 +34,13 @@ await Promise.all([
   build({
     ...opcionesBundle,outfile:join(worker,'index.js'),
     stdin:{
-      contents:`import {crearServidor} from './gestionp/servidor.mjs';\nexport default crearServidor(${JSON.stringify({databaseURL,apiKey,administradorGeneral})});\n`,
+      contents:`import {crearServidor} from './gestionp/servidor.mjs';
+import {esRutaConsolidado,reenviarConsolidado} from './gestionp/consolidado-transporte.mjs';
+const sitio=crearServidor(${JSON.stringify({databaseURL,apiKey,administradorGeneral})});
+export default {fetch(request,env,contexto){
+  return esRutaConsolidado(new URL(request.url).pathname)
+    ? reenviarConsolidado(request,env) : sitio.fetch(request,env,contexto);
+}};`,
       resolveDir:fileURLToPath(raiz),sourcefile:'gestionp-worker.mjs'
     }
   }),
@@ -47,6 +54,7 @@ await Promise.all([
 ]);
 await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:[
   '/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo',
-  '/api/reportes/pdf','/api/agenda/enviar-correo','/api/reportes/enviar-consolidado'
+  '/api/reportes/pdf','/api/agenda/enviar-correo','/api/reportes/enviar-consolidado',
+  '/api/reportes/estado-consolidado','/api/reportes/archivo/*'
 ],exclude:[]}));
 console.log(destino);
