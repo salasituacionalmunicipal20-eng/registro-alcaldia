@@ -71,10 +71,31 @@
     box-shadow: 0 8px 22px #263d4b19;
   }
   :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header {
-    background: var(--municipal-marino);
-    color: #fff;
+    padding: 20px;
+    background: var(--municipal-riel);
+    border: 1px solid var(--municipal-borde);
+    color: var(--municipal-tinta);
     border-radius: 16px;
+  }
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .header-titles h1 {
+    color: var(--municipal-marino);
+    letter-spacing: -.012em;
+    font-weight: 750;
+    text-transform: none;
+  }
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .header-titles p {
+    color: #4b616b;
+    font-weight: 600;
+  }
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) > .container {
+    border-radius: 18px;
+    border-block-start-color: #7fa5a0;
+    border-block-start-width: 4px;
     box-shadow: var(--municipal-sombra);
+  }
+  [data-panel-municipal="sala"] .container > h2 { color: var(--municipal-tinta); }
+  [data-panel-municipal="sala"] .dashboard-grid > .card:not(.card-carnaval,.card-respaldo)::before {
+    background: color-mix(in srgb, var(--modulo-color, #29645c) 55%, #8ea6a2);
   }
 
   html:not([data-theme="dark"]) [data-panel-municipal="civil"] {

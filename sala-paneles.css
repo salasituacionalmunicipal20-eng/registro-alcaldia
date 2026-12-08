@@ -46,6 +46,16 @@
         overflow-wrap: anywhere;
     }
 
+    .sala-vista .sala-cabecera-panel .header-titles h1 {
+        color: inherit;
+        letter-spacing: -.012em;
+        font-weight: 750;
+        text-transform: none;
+    }
+
+    .sala-vista .sala-cabecera-clara .header-titles p { color: #4b616b; }
+    .sala-vista .sala-cabecera-panel:not(.sala-cabecera-clara) .header-titles p { color: #d9e6ea; }
+
     .sala-vista :is(.sala-cabecera-panel, .sala-cabecera-panel > div, .sala-cabecera-panel nav) {
         min-inline-size: 0;
     }
