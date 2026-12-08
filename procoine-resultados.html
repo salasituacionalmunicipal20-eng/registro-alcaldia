@@ -24,6 +24,8 @@
         .btn-exp { border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; margin: 0 8px 8px 0; color: #fff; }
         .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; align-items: end; }
         .filtros .full { grid-column: 1 / -1; }
+        .enlaces-compartir { flex: 1; min-width: min(240px, 100%); overflow-wrap: anywhere; }
+        .enlace-completo { margin: 8px 0 0; color: #475569; font-size: 12px; }
         .stats-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
         .stat { display: inline-block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 16px; }
         .stat .num { font-size: 22px; font-weight: 800; color: #0a2351; }
@@ -105,7 +107,7 @@
                 <h2>📣 Compartir el formulario</h2>
                 <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
                     <img id="qr" width="150" height="150" style="border:1px solid #e2e8f0;border-radius:8px;" alt="QR" />
-                    <div style="flex:1;min-width:240px;">
+                    <div class="enlaces-compartir">
                         <p style="color:#475569;font-size:14px;margin-bottom:8px;">Comparte este enlace o el QR para que representantes inscriban a sus estudiantes en PROCOINE:</p>
                         <div style="font-size:22px;font-weight:800;color:#db2777;margin-bottom:10px;" id="shortTxt">—</div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -113,7 +115,7 @@
                             <a id="btnWa" class="btn-exp" style="background:#16a34a;text-decoration:none;display:inline-block;" target="_blank" rel="noopener">💬 WhatsApp</a>
                             <a id="btnQrDl" class="btn-exp" style="background:#db2777;text-decoration:none;display:inline-block;" download="qr-procoine.png">⬇️ Descargar QR</a>
                         </div>
-                        <div style="font-size:12px;color:#94a3b8;margin-top:8px;">Enlace completo: <span id="fullTxt"></span></div>
+                        <p class="enlace-completo">Enlace completo: <span id="fullTxt"></span></p>
                     </div>
                 </div>
             </div>

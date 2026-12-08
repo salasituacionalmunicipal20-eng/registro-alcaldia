@@ -135,6 +135,7 @@
         }
         .modal-card h2 { margin: 0 0 15px 0; color: var(--azul-oficial); }
         .modal-card .form-grupo { margin-bottom: 14px; }
+        .campos-ticket { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         .modal-card label {
             display: block; font-size: 12px; font-weight: 700;
             color: var(--azul-oficial); text-transform: uppercase; margin-bottom: 4px;
@@ -150,6 +151,13 @@
         }
         .btn-cancelar { background: #e2e8f0; color: #1e293b; }
         .btn-confirmar { background: var(--verde); color: white; }
+
+        @media (max-width: 600px) {
+            .modal-card { max-height: min(90dvh, 100%); padding: 18px; }
+            .campos-ticket { grid-template-columns: minmax(0, 1fr); gap: 0; }
+            .modal-card :is(input, select, textarea) { font-size: 16px; }
+            .modal-card .botones-modal { flex-wrap: wrap; }
+        }
     </style>
     <script src="autofresh.js"></script>
     <link rel="stylesheet" href="sala-paneles.css?v=20261207-interior">
@@ -231,9 +239,9 @@
                 <label>Asunto / Título corto:</label>
                 <input type="text" id="ticketTitulo" placeholder="Ej. Falla de electricidad en sector La Pradera">
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+            <div class="campos-ticket">
                 <div class="form-grupo">
-                    <label>Categoría:</label>
+                    <label for="ticketCategoria">Categoría:</label>
                     <select id="ticketCategoria">
                         <option value="agua">💧 Agua</option>
                         <option value="electricidad">⚡ Electricidad</option>
@@ -249,7 +257,7 @@
                     </select>
                 </div>
                 <div class="form-grupo">
-                    <label>Prioridad:</label>
+                    <label for="ticketPrioridad">Prioridad:</label>
                     <select id="ticketPrioridad">
                         <option value="baja">⚪ Baja</option>
                         <option value="media" selected>🟠 Media</option>
@@ -257,7 +265,7 @@
                     </select>
                 </div>
                 <div class="form-grupo">
-                    <label>Comuna:</label>
+                    <label for="ticketComuna">Comuna:</label>
                     <select id="ticketComuna"><option value="">Seleccione</option></select>
                 </div>
             </div>

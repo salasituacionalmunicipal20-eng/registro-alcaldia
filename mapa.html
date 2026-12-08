@@ -187,8 +187,11 @@
         .popup-habitante .acciones a:hover { background: #0369a1; }
 
         @media (max-width: 768px) {
-            .layout { flex-direction: column; }
-            .panel-lateral { width: 100%; max-height: 220px; }
+            body.sala-vista { display: flex; flex-direction: column; }
+            .cintillo-gob, .top-bar { flex: 0 0 auto; }
+            .layout { flex: 1; min-height: 0; height: auto; flex-direction: column; }
+            .panel-lateral { width: 100%; max-height: min(300px, 54%); }
+            #mapa { min-height: 0; height: auto; }
             .top-bar h1 { font-size: 14px; }
         }
     </style>
