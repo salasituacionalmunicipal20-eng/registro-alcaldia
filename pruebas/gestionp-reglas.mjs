@@ -25,7 +25,7 @@ try{
   const reglas=JSON.parse(await readFile(new URL('../firebase-rules.json',import.meta.url),'utf8'));
   const carga=await fetch('http://'+host+'/.settings/rules.json?ns=demo-reinado-default-rtdb',{
     method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},
-    body:JSON.stringify({rules:{[NODO]:reglas.rules[NODO]}})
+    body:JSON.stringify({rules:{[NODO]:reglas.rules[NODO],operadores:reglas.rules.operadores}})
   });
   assert(carga.ok,await carga.text());
   const usuarios=Object.fromEntries(Object.entries({...papeles,sinverificar:'secretario'}).map(([uid,rol])=>[uid,{rol,nombre:uid,correo:uid+'@example.test'}]));
@@ -39,6 +39,11 @@ try{
   await rechazado(db[robot].child(indice).set('otro'));
   await rechazado(db['otro-robot'].child(indice).get());
   await rechazado(db.anonimo.child(indice).get());
+  await base.ref('operadores').set({delegado:{rol:'admin'},lector:{rol:'operador'}});
+  const operadores=getDatabase(apps[robot]).ref('operadores');
+  assert.equal((await operadores.child('delegado/rol').get()).val(),'admin');
+  for(const ruta of ['delegado','lector/rol','ausente/rol'])await rechazado(operadores.child(ruta).get());
+  await rechazado(operadores.get());
   const perfilNuevo={nombre:'Usuario de prueba',correo:'alta+crud@example.test',rol:'consulta',revision:1};
   const alta={['usuarios/alta']:perfilNuevo,['correos/'+claveCorreo(perfilNuevo.correo)]:'alta'};
   for(const papel of ['secretario','consulta','anonimo','sinverificar'])await rechazado(db[papel].update(alta));

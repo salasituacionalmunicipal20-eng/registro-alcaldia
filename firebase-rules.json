@@ -289,6 +289,9 @@
       ".read": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).exists())",
       "$uid": {
         ".write": "auth.token.email === 'carlos.admin@alcaldia.com'",
+        "rol": {
+          ".read": "auth != null && auth.uid === 'gestionp-recuperacion-sistema' && auth.token.gestionp_recuperacion === true && data.val() === 'admin'"
+        },
         "cambio_obligatorio": {
           ".write": "auth.token.email === 'carlos.admin@alcaldia.com' || $uid === auth.uid",
           ".validate": "newData.isBoolean()"

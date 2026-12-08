@@ -46,8 +46,9 @@ const env={
   GESTIONP_AUTH_CORREO:JSON.stringify({email:'servicio@example.test',key:privateKey}),GESTIONP_CORREO_FIRMA:firma
 };
 const origen='https://gestionp.alcaldiadecharallave.com';
+const delegado='delegado@example.test',lector='lector@example.test',administradorGeneral='general@example.test';
 const consultas=[],envios=[],trabajos=[];
-const worker=crearServidor({databaseURL:'https://base.example.test',apiKey:'clave-sintetica'},async(direccion,opciones)=>{
+const worker=crearServidor({databaseURL:'https://base.example.test',apiKey:'clave-sintetica',administradorGeneral},async(direccion,opciones)=>{
   const url=new URL(direccion);
   consultas.push(url.hostname);
   if(url.hostname==='securetoken.googleapis.com'){
@@ -55,13 +56,22 @@ const worker=crearServidor({databaseURL:'https://base.example.test',apiKey:'clav
     return Response.json({user_id:'gestionp-recuperacion-sistema',id_token:'robot-sintetico',expires_in:3600});
   }
   if(url.hostname==='base.example.test'){
-    assert(url.pathname.startsWith('/gestionp/correos/'));
     assert.equal(url.searchParams.get('auth'),'robot-sintetico');
+    if(url.pathname==='/operadores/delegado/rol.json')return Response.json('admin');
+    if(url.pathname==='/operadores/lector/rol.json')return Response.json(null,{status:401});
+    assert(url.pathname.startsWith('/gestionp/correos/'));
     return Response.json(url.pathname==='/gestionp/correos/'+encodeURIComponent(claveCorreo(correo))+'.json'?'usuario':null);
   }
   if(url.hostname==='oauth2.googleapis.com')return Response.json({access_token:'oauth-sintetico'});
   if(url.hostname==='identitytoolkit.googleapis.com'){
-    assert.equal(JSON.parse(opciones.body).email,correo);
+    assert.equal(opciones.headers.Authorization,'Bearer oauth-sintetico');
+    const datos=JSON.parse(opciones.body);
+    if(url.pathname==='/v1/accounts:lookup'){
+      const [email]=datos.email;
+      const localId=email===delegado?'delegado':email===lector?'lector':null;
+      return Response.json(localId?{users:[{email,localId}]}:{});
+    }
+    assert([correo,delegado,administradorGeneral].includes(datos.email));
     return Response.json({oobLink:'https://alcaldia-admin.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=codigo-ficticio'});
   }
   assert.equal(url.hostname,'correo-salida.alcaldiadecharallave.com');
@@ -92,6 +102,10 @@ assert(envios[0].html.includes('Escudo municipal')&&envios[0].html.includes('Res
 assert.deepEqual(await solicitar('ausente@example.test'),conocida);
 assert.deepEqual(await solicitar(correo),conocida);
 assert.equal(envios.length,1);
+assert.deepEqual(await solicitar(lector),conocida);
+assert.deepEqual(await solicitar(delegado),conocida);
+assert.deepEqual(await solicitar(administradorGeneral),conocida);
+assert.deepEqual(envios.map(m=>m.to),[[correo],[delegado],[administradorGeneral]]);
 assert.equal(consultas.filter(x=>x==='securetoken.googleapis.com').length,1);
 env.GESTIONP_RECUPERACION.sqlite.close();
 console.log('Recuperación pública: límites, permisos de origen, privacidad y envío institucional aprobados.');

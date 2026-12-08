@@ -25,7 +25,7 @@ async function autorizarCorreo(consultar,secreto) {
   const firma=await crypto.subtle.sign(algoritmo,privada,utf8.encode(pedido));
   const res=await consultar(OAUTH,{
     method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:pedido+'.'+base64url(new Uint8Array(firma))}),
-    signal:AbortSignal.timeout(6000)
+    signal:AbortSignal.timeout(4000)
   });
   const datos=await res.json();
   if(!res.ok||typeof datos.access_token!=='string')throw new Error('No se autorizó la generación del enlace.');
@@ -82,8 +82,7 @@ function respuesta(status,error) {
   });
 }
 
-async function generarYEnviar(consultar,env,perfil) {
-  const acceso=await autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO);
+async function generarYEnviar(consultar,env,perfil,acceso) {
   const generado=await consultar('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode',{
     method:'POST',headers:{Authorization:'Bearer '+acceso,'Content-Type':'application/json','X-Firebase-Locale':'es'},
     body:JSON.stringify({requestType:'PASSWORD_RESET',email:perfil.correo,targetProjectId:PROYECTO,returnOobLink:true}),
@@ -129,7 +128,7 @@ export async function registrarRecuperacion(db,secreto,ip,correo,ahora=Math.floo
   return resultado.results.length===4;
 }
 
-export function crearServidor({databaseURL,apiKey},consultar=fetch) {
+export function crearServidor({databaseURL,apiKey,administradorGeneral},consultar=fetch) {
   let sesion;
 
   async function idRecuperacion(secreto) {
@@ -145,13 +144,27 @@ export function crearServidor({databaseURL,apiKey},consultar=fetch) {
 
   async function recuperarCuenta(env,correo) {
     try{
-      const token=await idRecuperacion(env.GESTIONP_RECUPERACION_SESION);
+      const [token,acceso]=await Promise.all([idRecuperacion(env.GESTIONP_RECUPERACION_SESION),autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO)]);
       const vinculacion=new URL('/gestionp/correos/'+encodeURIComponent(claveCorreo(correo))+'.json',databaseURL);
       vinculacion.searchParams.set('auth',token);
       const resultado=await consultar(vinculacion,{cache:'no-store',signal:AbortSignal.timeout(3500)});
       if(!resultado.ok){console.error('Gestión Municipal: consulta de recuperación fallida.');return;}
-      if(typeof await resultado.json()!=='string')return;
-      const envio=await generarYEnviar(consultar,env,{correo});
+      if(typeof await resultado.json()!=='string'&&correo!==administradorGeneral){
+        const consulta=new URL('https://identitytoolkit.googleapis.com/v1/accounts:lookup');
+        consulta.searchParams.set('fields','users(localId,email,disabled)');
+        const perfil=await consultar(consulta,{
+          method:'POST',headers:{Authorization:'Bearer '+acceso,'Content-Type':'application/json'},
+          body:JSON.stringify({email:[correo],targetProjectId:PROYECTO}),signal:AbortSignal.timeout(2500)
+        });
+        if(!perfil.ok)return;
+        const usuario=(await perfil.json()).users?.find(u=>u.email?.toLowerCase()===correo&&!u.disabled);
+        if(!usuario?.localId)return;
+        const rol=new URL('/operadores/'+encodeURIComponent(usuario.localId)+'/rol.json',databaseURL);
+        rol.searchParams.set('auth',token);
+        const permiso=await consultar(rol,{cache:'no-store',signal:AbortSignal.timeout(2500)});
+        if(!permiso.ok||await permiso.json()!=='admin')return;
+      }
+      const envio=await generarYEnviar(consultar,env,{correo},acceso);
       if(!envio.ok&&envio.status!==422)console.error('Gestión Municipal: envío de recuperación fallido.',envio.status);
     }catch{
       console.error('Gestión Municipal: no se pudo completar la recuperación.');
@@ -204,7 +217,8 @@ export function crearServidor({databaseURL,apiKey},consultar=fetch) {
         if(typeof perfil.correo!=='string'||!perfil.correo.includes('@'))return respuesta(422,'El usuario no tiene un correo válido.');
 
         if(!env.GESTIONP_AUTH_CORREO||!env.GESTIONP_CORREO_FIRMA)return respuesta(502,NO_DISPONIBLE);
-        return await generarYEnviar(consultar,env,perfil);
+        const acceso=await autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO);
+        return await generarYEnviar(consultar,env,perfil,acceso);
       }catch{
         return respuesta(502,NO_DISPONIBLE);
       }
