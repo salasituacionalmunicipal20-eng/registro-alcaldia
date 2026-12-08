@@ -5,7 +5,7 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,
 import {prepararFoto} from '../reinado-carnaval-foto.mjs';
 import {urlFoto} from '../reinado-carnaval-datos.mjs';
 import {NODO,MUNICIPIOS,ESTADOS,ROLES,horaCarga,hoy,responsable,estado,puedeEditar,nuevaActividad,
-  cambiarEstado,nuevoReporte,aCsv,correoReporte,claveCorreo} from './datos.mjs?v=3';
+  cambiarEstado,nuevoReporte,aCsv,claveCorreo} from './datos.mjs?v=4';
 
 const $ = id=>document.getElementById(id);
 const nodo = ruta=>ref(db,NODO+(ruta?'/'+ruta:''));
@@ -13,6 +13,7 @@ const leer = async ruta=>(await get(nodo(ruta))).val();
 const campos = f=>Object.fromEntries(new FormData(f));
 const actividadForm = $('form-actividad');
 const reporteForm = $('form-reporte');
+const correoReporteForm = $('form-correo-reporte');
 const estadoForm = $('form-estado');
 const usuariosForm = $('form-usuario');
 const eliminarUsuarioForm = $('form-eliminar-usuario');
@@ -21,6 +22,7 @@ const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,
 const normalizar = t=>String(t).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
 let persona, miembro, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, dejarPerfil, dejarVinculo, ui=0, detalle=0, cargada=false, seleccion;
 let usuarioEditado, usuarioParaEliminar, usuarioParaRestablecer;
+let reporteParaCorreo;
 const fotos = Array(4).fill(null);
 const trabajos = new Set();
 const formatoNumero = new Intl.NumberFormat('es-VE');
@@ -249,9 +251,12 @@ async function verActividad(id,conReporte=false) {
       img.alt='Foto de la actividad '+(i+1);img.src=urlFoto(datos);
       return img;
     }));
-    const destino=new URL('/',location.origin);
-    destino.searchParams.set('reporte',id);
-    $('enviar-correo').href=correoReporte(a,r,destino.href);
+    $('enviar-correo').onclick=()=>{
+      reporteParaCorreo={id,detalle:token};
+      correoReporteForm.reset();
+      $('correo-reporte-actividad').textContent=a.actividad;
+      dialogo('correo-reporte');
+    };
     $('enviar-correo').hidden=false;
     $('ver-estado').textContent='';
   }catch(e){if(token===detalle)$('ver-estado').textContent=textoError(e);}
@@ -411,17 +416,27 @@ guardar(eliminarUsuarioForm,async()=>{
   aviso('Acceso eliminado de Gestión Municipal.');
 });
 
-async function enviarEnlaceUsuario(objetivo,motivo) {
+async function solicitarEnvio(ruta,datos) {
   const sesion=ui;
   const idToken=await persona.getIdToken();
   if(sesion!==ui)throw new Error('La sesión cambió. Vuelve a iniciar sesión.');
-  const respuesta=await fetch('/api/usuarios/restablecer-contrasena',{
+  const mensaje='No se pudo confirmar el envío. Revisa antes de volver a intentarlo.';
+  const respuesta=await fetch(ruta,{
     method:'POST',headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
-    body:JSON.stringify({...objetivo,motivo}),signal:AbortSignal.timeout(36000)
-  }).catch(()=>{throw new Error('No se pudo confirmar el envío del enlace. Inténtalo más tarde.');});
+    body:JSON.stringify(datos),signal:AbortSignal.timeout(36000)
+  }).catch(()=>{throw new Error(mensaje);});
   const resultado=await respuesta.json().catch(()=>null);
-  if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||'No se pudo confirmar el envío del enlace. Inténtalo más tarde.');
+  if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||mensaje);
 }
+const enviarEnlaceUsuario=(objetivo,motivo)=>solicitarEnvio('/api/usuarios/restablecer-contrasena',{...objetivo,motivo});
+
+guardar(correoReporteForm,async f=>{
+  const objetivo=reporteParaCorreo;
+  const sesion=ui;
+  const correo=f.correo.trim();
+  await solicitarEnvio('/api/reportes/enviar-correo',{id:objetivo.id,correo});
+  if(sesion===ui&&detalle===objetivo.detalle)$('ver-estado').textContent='Reporte enviado a '+correo+'.';
+});
 
 guardar(restablecerUsuarioForm,async()=>{
   const objetivo=usuarioParaRestablecer;

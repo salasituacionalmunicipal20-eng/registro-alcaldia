@@ -1,8 +1,10 @@
-import {claveCorreo} from './datos.mjs';
+import {claveCorreo,datosCorreoReporte} from './datos.mjs';
 
 const RUTA = '/api/usuarios/restablecer-contrasena';
 const RECUPERAR = '/api/recuperar-contrasena';
+const REPORTE = '/api/reportes/enviar-correo';
 const NO_DISPONIBLE = 'No se pudo confirmar el envío del enlace. Inténtalo más tarde.';
+const REPORTE_NO_ENVIADO = 'No se pudo confirmar el envío del reporte. Revisa antes de volver a enviarlo.';
 const PROYECTO = 'alcaldia-admin';
 const SITIO = 'https://gestionp.alcaldiadecharallave.com';
 const OAUTH = 'https://oauth2.googleapis.com/token';
@@ -41,11 +43,18 @@ export function correoRestablecer({nombre,correo},enlace,alta=false) {
   const orientacion=alta?'Para establecer tu contraseña, abre este enlace:':'Para elegir una nueva contraseña, abre este enlace:';
   const seguridad='Si no esperabas este mensaje, puedes ignorarlo.';
   const ayuda='Este buzón no se monitorea. Si necesitas ayuda, comunícate con tu administrador de Gestión Municipal.';
+  const contenido=`<p style="margin:0 0 10px;line-height:1.55;color:#172e42">${escapar(saludo)}</p>
+<p style="margin:0 0 24px;line-height:1.55;color:#31485b">${motivo}</p>`;
   return {
     from:{email:'noreply@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
     to:[correo],subject:titulo+' de Gestión Municipal',
     text:`${saludo}\n\n${motivo}\n${orientacion}\n${enlace}\n\n${seguridad}\n${ayuda}\n\nGestión Municipal\nAlcaldía de Cristóbal Rojas`,
-    html:`<!doctype html>
+    html:plantillaCorreo({titulo,contenido,boton,enlace,nota:seguridad,ayuda})
+  };
+}
+
+function plantillaCorreo({titulo,contenido,boton,enlace,nota,ayuda}) {
+  return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titulo}</title></head>
 <body style="margin:0;background:#edf3f5;color:#172e42;font:16px Arial,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf3f5"><tr><td align="center" style="padding:24px 12px">
@@ -55,14 +64,30 @@ export function correoRestablecer({nombre,correo},enlace,alta=false) {
 </td></tr>
 <tr><td style="padding:28px 24px 24px">
 <h1 style="margin:0 0 16px;font-size:25px;line-height:1.2;color:#172e42">${titulo}</h1>
-<p style="margin:0 0 10px;line-height:1.55;color:#172e42">${escapar(saludo)}</p>
-<p style="margin:0 0 24px;line-height:1.55;color:#31485b">${motivo}</p>
+${contenido}
 <table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0e6258" style="background:#0e6258;border-radius:8px"><a href="${escapar(enlace)}" style="display:inline-block;padding:14px 18px;font:bold 15px Arial,sans-serif;color:#fff;text-decoration:none">${boton}</a></td></tr></table>
-<p style="margin:24px 0 0;font-size:14px;line-height:1.5;color:#43596a">${seguridad}</p>
+<p style="margin:24px 0 0;font-size:14px;line-height:1.5;color:#43596a">${nota}</p>
 </td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid #dee8eb;color:#43596a;font-size:13px;line-height:1.5">${ayuda}<br><br>Alcaldía de Cristóbal Rojas<br><a href="${SITIO}/" style="color:#0e6258">gestionp.alcaldiadecharallave.com</a></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #dee8eb;color:#43596a;font-size:13px;line-height:1.5">${ayuda?ayuda+'<br><br>':''}Alcaldía de Cristóbal Rojas<br><a href="${SITIO}/" style="color:#0e6258">gestionp.alcaldiadecharallave.com</a></td></tr>
 </table></td></tr></table>
-</body></html>`
+</body></html>`;
+}
+
+function correoReporte(actividad,reporte,correo,id) {
+  const enlace=new URL('/',SITIO);
+  enlace.searchParams.set('reporte',id);
+  const titulo='Reporte de actividad municipal';
+  const asunto=titulo+' · '+actividad.actividad.replace(/\s+/g,' ').trim();
+  const nota='Para ver las fotos, abre el reporte e inicia sesión con una cuenta autorizada.';
+  const datos=datosCorreoReporte(actividad,reporte);
+  const contenido=`<p style="margin:0 0 12px;font-weight:bold;line-height:1.5;color:#172e42">${escapar(actividad.actividad)}</p>
+<div style="margin:0 0 24px;color:#31485b;line-height:1.5;overflow-wrap:anywhere">${datos.map(([campo,valor])=>
+  `<p style="margin:0 0 8px"><strong>${escapar(campo)}:</strong> ${escapar(String(valor)).replace(/\r?\n/g,'<br>')}</p>`).join('')}</div>`;
+  return {
+    from:{email:'admin@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
+    to:[correo],subject:asunto,
+    text:[actividad.actividad,...datos.map(([campo,valor])=>campo+' · '+valor),'',nota,enlace.href].join('\n'),
+    html:plantillaCorreo({titulo,contenido,boton:'Abrir reporte',enlace:enlace.href,nota})
   };
 }
 
@@ -135,6 +160,31 @@ export async function registrarRecuperacion(db,secreto,ip,correo,ahora=Math.floo
 export function crearServidor({databaseURL,apiKey,administradorGeneral},consultar=fetch) {
   let sesion;
 
+  async function enviarReporte(datos,token,env) {
+    const id=datos?.id;
+    const correo=typeof datos?.correo==='string'?datos.correo.trim():'';
+    if(typeof id!=='string'||!/^[\w-]{1,128}$/.test(id))return respuesta(400,'Selecciona un reporte válido.');
+    if(correo.length>180||!/^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d.-]+\.[a-z]{2,}$/i.test(correo))return respuesta(400,'Escribe un correo de destino válido.');
+    if(!env.GESTIONP_CORREO_FIRMA)return respuesta(502,REPORTE_NO_ENVIADO);
+    try{
+      // Firebase verifica el permiso de lectura del reporte con la sesión de quien lo envía.
+      const leer=coleccion=>{
+        const url=new URL('/gestionp/'+coleccion+'/'+id+'.json',databaseURL);
+        url.searchParams.set('auth',token);
+        return consultar(url,{cache:'no-store',signal:AbortSignal.timeout(6000)});
+      };
+      const [registro,agenda]=await Promise.all([leer('reportes'),leer('agenda')]);
+      if([registro,agenda].some(r=>r.status===401||r.status===403))return respuesta(403,'No tienes permiso para enviar este reporte.');
+      if(!registro.ok||!agenda.ok)return respuesta(502,REPORTE_NO_ENVIADO);
+      const [reporte,actividad]=await Promise.all([registro.json(),agenda.json()]);
+      if(!reporte||!actividad?.reportado)return respuesta(404,'El reporte ya no está disponible.');
+      const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoReporte(actividad,reporte,correo,id));
+      return enviado?respuesta(200):respuesta(502,REPORTE_NO_ENVIADO);
+    }catch{
+      return respuesta(502,REPORTE_NO_ENVIADO);
+    }
+  }
+
   async function idRecuperacion(secreto) {
     if(sesion?.hasta>Date.now())return sesion.token;
     const url=new URL('https://securetoken.googleapis.com/v1/token');
@@ -196,12 +246,13 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
   return {
     async fetch(request,env,contexto) {
       const ruta=new URL(request.url).pathname;
-      if(ruta!==RUTA&&ruta!==RECUPERAR)return env.ASSETS.fetch(request);
+      if(ruta!==RUTA&&ruta!==RECUPERAR&&ruta!==REPORTE)return env.ASSETS.fetch(request);
       if(request.method!=='POST')return respuesta(405,'Método no permitido.');
       if(ruta===RECUPERAR)return recuperar(request,env,contexto);
       const token=request.headers.get('Authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
-      if(!token)return respuesta(401,'Inicia sesión para enviar el enlace.');
+      if(!token)return respuesta(401,ruta===REPORTE?'Inicia sesión para enviar el reporte.':'Inicia sesión para enviar el enlace.');
       const datos=await request.json().catch(()=>null);
+      if(ruta===REPORTE)return enviarReporte(datos,token,env);
       if(typeof datos?.id!=='string'||!/^[\w-]{1,128}$/.test(datos.id)
         ||!Number.isSafeInteger(datos.revision)||datos.revision<0){
         return respuesta(400,'La selección del usuario no es válida.');

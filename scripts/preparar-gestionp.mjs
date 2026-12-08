@@ -28,5 +28,5 @@ const worker=join(destino,'_worker.js');
 await mkdir(worker);
 for(const archivo of ['servidor.mjs','datos.mjs'])await copyFile(new URL('gestionp/'+archivo,raiz),join(worker,archivo));
 await writeFile(join(worker,'index.js'),`import {crearServidor} from './servidor.mjs';\nexport default crearServidor(${JSON.stringify({databaseURL,apiKey,administradorGeneral})});\n`);
-await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:['/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena'],exclude:[]}));
+await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:['/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo'],exclude:[]}));
 console.log(destino);

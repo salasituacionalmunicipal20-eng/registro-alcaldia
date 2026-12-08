@@ -77,6 +77,17 @@ export const aCsv = agenda => '\ufeff'+[
   ...agenda.map(a=>[a.fecha,a.hora,a.actividad,responsable(a),estado(a)])
 ].map(f=>f.map(protegerCsv).join(';')).join('\r\n');
 
+export function datosCorreoReporte(a,r) {
+  return [
+    ['Fecha y hora',`${a.fecha} · ${a.hora} (hora de Venezuela)`],
+    ['Comuna o dependencia',a.dependencia],['Municipio',`${a.municipio}, ${a.entidad}`],
+    ['Responsable',responsable(a)],['Requerimientos',a.requerimientos],['Ejecución',estado(a)],
+    ['Participación total',r.participantes],['Cantidad de acuerdos o acciones',r.cantidad],
+    ['Acuerdos o acciones',r.acuerdos||'Ninguno']
+  ];
+}
+
+// Los clientes que tienen guardada la versión anterior aún importan este nombre.
 export function correoReporte(a,r,enlace) {
   const asunto='Reporte de actividad municipal · '+a.actividad;
   const mensaje=[
