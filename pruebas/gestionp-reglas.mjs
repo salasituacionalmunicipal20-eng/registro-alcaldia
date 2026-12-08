@@ -10,8 +10,10 @@ const config={projectId:'demo-reinado',databaseURL:'https://demo-reinado-default
 const timestamp={'.sv':'timestamp'};
 const appAdmin=initializeApp(config,'semilla');
 const papeles={admin:'admin',secretario:'secretario',otro:'secretario',consulta:'consulta'};
-const apps=Object.fromEntries(Object.keys(papeles).concat('anonimo','ajeno','sinverificar','nuevo-correo').map(uid=>[uid,initializeApp(
-  {...config,databaseAuthVariableOverride:uid==='anonimo'?null:{uid,token:{email:uid+'@example.test',email_verified:uid!=='sinverificar'}}},uid
+const robot='gestionp-recuperacion-sistema';
+const apps=Object.fromEntries(Object.keys(papeles).concat('anonimo','ajeno','sinverificar','nuevo-correo',robot,'otro-robot').map(uid=>[uid,initializeApp(
+  {...config,databaseAuthVariableOverride:uid==='anonimo'?null:{uid,token:[robot,'otro-robot'].includes(uid)
+    ? {gestionp_recuperacion:true} : {email:uid+'@example.test',email_verified:uid!=='sinverificar'}}},uid
 )]));
 const base=getDatabase(appAdmin);
 const db=Object.fromEntries(Object.entries(apps).map(([uid,app])=>[uid,getDatabase(app).ref(NODO)]));
@@ -28,6 +30,15 @@ try{
   assert(carga.ok,await carga.text());
   const usuarios=Object.fromEntries(Object.entries({...papeles,sinverificar:'secretario'}).map(([uid,rol])=>[uid,{rol,nombre:uid,correo:uid+'@example.test'}]));
   await base.ref(NODO).update({usuarios,correos:Object.fromEntries(Object.entries(usuarios).map(([uid,u])=>[claveCorreo(u.correo),uid]))});
+  const indice='correos/'+claveCorreo(usuarios.secretario.correo);
+  assert.equal((await db[robot].child(indice).get()).val(),'secretario');
+  assert.equal((await db[robot].child('correos/'+claveCorreo('ausente@example.test')).get()).val(),null);
+  for(const ruta of ['','correos','usuarios','usuarios/secretario','agenda','reportes','fotos']){
+    await rechazado((ruta?db[robot].child(ruta):db[robot]).get());
+  }
+  await rechazado(db[robot].child(indice).set('otro'));
+  await rechazado(db['otro-robot'].child(indice).get());
+  await rechazado(db.anonimo.child(indice).get());
   const perfilNuevo={nombre:'Usuario de prueba',correo:'alta+crud@example.test',rol:'consulta',revision:1};
   const alta={['usuarios/alta']:perfilNuevo,['correos/'+claveCorreo(perfilNuevo.correo)]:'alta'};
   for(const papel of ['secretario','consulta','anonimo','sinverificar'])await rechazado(db[papel].update(alta));

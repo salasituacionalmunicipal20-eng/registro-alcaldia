@@ -1,6 +1,6 @@
 import {auth,db,ref,get,set,update,push,onValue,serverTimestamp,administrador} from '../formularios-firebase.js';
 import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,
   createUserWithEmailAndPassword,deleteUser,inMemoryPersistence,setPersistence,sendEmailVerification} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {prepararFoto} from '../reinado-carnaval-foto.mjs';
 import {urlFoto} from '../reinado-carnaval-datos.mjs';
@@ -453,8 +453,12 @@ $('recuperar').onclick=async()=>{
   if(!input.reportValidity())return;
   $('recuperar').disabled=true;
   try{
-    await sendPasswordResetEmail(auth,input.value.trim());
-    aviso('Si el correo está registrado, recibirá el enlace para establecer la contraseña.');
+    const respuesta=await fetch('/api/recuperar-contrasena',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({correo:input.value.trim()}),signal:AbortSignal.timeout(9000)
+    });
+    if(!respuesta.ok)throw new Error('No se pudo solicitar el enlace. Inténtalo más tarde.');
+    aviso('Si el correo está registrado, recibirás un enlace desde noreply@alcaldiadecharallave.com.');
   }catch(e){aviso(textoError(e),true);}
   finally{$('recuperar').disabled=false;}
 };

@@ -1,4 +1,7 @@
+import {claveCorreo} from './datos.mjs';
+
 const RUTA = '/api/usuarios/restablecer-contrasena';
+const RECUPERAR = '/api/recuperar-contrasena';
 const NO_DISPONIBLE = 'No se pudo confirmar el envío del enlace. Inténtalo más tarde.';
 const PROYECTO = 'alcaldia-admin';
 const SITIO = 'https://gestionp.alcaldiadecharallave.com';
@@ -67,7 +70,7 @@ async function enviarCorreo(consultar,secreto,mensaje) {
   const firma=Array.from(new Uint8Array(datos),byte=>byte.toString(16).padStart(2,'0')).join('');
   const envio=await consultar(SALIDA,{
     method:'POST',headers:{'Content-Type':'application/json','X-Alcaldia-Timestamp':hora,'X-Alcaldia-Signature':firma},
-    body:cuerpo,signal:AbortSignal.timeout(14000)
+    body:cuerpo,signal:AbortSignal.timeout(10000)
   });
   return envio.ok&&(await envio.json()).queued===true;
 }
@@ -79,11 +82,106 @@ function respuesta(status,error) {
   });
 }
 
-export function crearServidor({databaseURL},consultar=fetch) {
+async function generarYEnviar(consultar,env,perfil) {
+  const acceso=await autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO);
+  const generado=await consultar('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode',{
+    method:'POST',headers:{Authorization:'Bearer '+acceso,'Content-Type':'application/json','X-Firebase-Locale':'es'},
+    body:JSON.stringify({requestType:'PASSWORD_RESET',email:perfil.correo,targetProjectId:PROYECTO,returnOobLink:true}),
+    signal:AbortSignal.timeout(6000)
+  });
+  const datosEnlace=await generado.json();
+  const codigo=datosEnlace?.error?.message;
+  if(generado.status===429||codigo==='TOO_MANY_ATTEMPTS_TRY_LATER'||codigo==='QUOTA_EXCEEDED'){
+    return respuesta(429,'Se alcanzó el límite de envíos. Espera y vuelve a probar.');
+  }
+  if(codigo==='EMAIL_NOT_FOUND'||codigo==='USER_DISABLED')return respuesta(422,'El correo no tiene una cuenta de acceso activa.');
+  if(!generado.ok||typeof datosEnlace.oobLink!=='string')return respuesta(502,NO_DISPONIBLE);
+  const enlace=new URL(datosEnlace.oobLink);
+  if(enlace.origin!=='https://'+PROYECTO+'.firebaseapp.com'||enlace.pathname!=='/__/auth/action'
+    ||enlace.searchParams.get('mode')!=='resetPassword'||!enlace.searchParams.get('oobCode'))return respuesta(502,NO_DISPONIBLE);
+  enlace.searchParams.set('lang','es');
+  const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoRestablecer(perfil,enlace.href));
+  return enviado ? respuesta(200) : respuesta(502,NO_DISPONIBLE);
+}
+
+const registrarIntento = `
+  WITH reglas(clave, tope, hasta) AS (VALUES (?1, ?2, ?3), (?4, ?5, ?6), (?7, ?8, ?9), (?10, ?11, ?12))
+  INSERT INTO recuperacion_limites (clave, usados, hasta)
+  SELECT clave, 1, hasta FROM reglas
+  WHERE NOT EXISTS (
+    SELECT 1 FROM reglas JOIN recuperacion_limites USING (clave)
+    WHERE recuperacion_limites.hasta > ?13 AND recuperacion_limites.usados >= reglas.tope
+  )
+  ON CONFLICT (clave) DO UPDATE SET
+    usados = CASE WHEN recuperacion_limites.hasta <= ?13 THEN 1 ELSE recuperacion_limites.usados + 1 END,
+    hasta = CASE WHEN recuperacion_limites.hasta <= ?13 THEN excluded.hasta ELSE recuperacion_limites.hasta END
+  RETURNING clave`;
+
+export async function registrarRecuperacion(db,secreto,ip,correo,ahora=Math.floor(Date.now()/1000)) {
+  const llave=await crypto.subtle.importKey('raw',utf8.encode(secreto),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const huella=async (tipo,valor)=>base64url(new Uint8Array(await crypto.subtle.sign('HMAC',llave,utf8.encode('gestionp-recuperacion:'+tipo+':'+valor))));
+  const [origen,destino]=await Promise.all([huella('ip',ip),huella('correo',correo)]);
+  const [resultado]=await db.batch([
+    db.prepare(registrarIntento).bind('ip:'+origen,8,ahora+900,'breve:'+destino,1,ahora+300,
+      'correo:'+destino,3,ahora+3600,'global',45,ahora+3600,ahora),
+    db.prepare('DELETE FROM recuperacion_limites WHERE hasta <= ?').bind(ahora-86400)
+  ]);
+  return resultado.results.length===4;
+}
+
+export function crearServidor({databaseURL,apiKey},consultar=fetch) {
+  let sesion;
+
+  async function idRecuperacion(secreto) {
+    if(sesion?.hasta>Date.now())return sesion.token;
+    const url=new URL('https://securetoken.googleapis.com/v1/token');
+    url.searchParams.set('key',apiKey);
+    const r=await consultar(url,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:secreto}),signal:AbortSignal.timeout(3500)});
+    const datos=await r.json();
+    if(!r.ok||datos.user_id!=='gestionp-recuperacion-sistema'||typeof datos.id_token!=='string')throw new Error('Sesión de recuperación inválida.');
+    sesion={token:datos.id_token,hasta:Date.now()+(Number(datos.expires_in)-120)*1000};
+    return sesion.token;
+  }
+
+  async function recuperarCuenta(env,correo) {
+    try{
+      const token=await idRecuperacion(env.GESTIONP_RECUPERACION_SESION);
+      const vinculacion=new URL('/gestionp/correos/'+encodeURIComponent(claveCorreo(correo))+'.json',databaseURL);
+      vinculacion.searchParams.set('auth',token);
+      const resultado=await consultar(vinculacion,{cache:'no-store',signal:AbortSignal.timeout(3500)});
+      if(!resultado.ok){console.error('Gestión Municipal: consulta de recuperación fallida.');return;}
+      if(typeof await resultado.json()!=='string')return;
+      const envio=await generarYEnviar(consultar,env,{correo});
+      if(!envio.ok&&envio.status!==422)console.error('Gestión Municipal: envío de recuperación fallido.',envio.status);
+    }catch{
+      console.error('Gestión Municipal: no se pudo completar la recuperación.');
+    }
+  }
+
+  async function recuperar(request,env,contexto) {
+    const ip=request.headers.get('CF-Connecting-IP');
+    if(new URL(request.url).origin!==SITIO||request.headers.get('Origin')!==SITIO||!ip)return respuesta(403,'Abre Gestión Municipal para solicitar el enlace.');
+    const longitud=Number(request.headers.get('Content-Length'));
+    if(!Number.isInteger(longitud)||longitud<2||longitud>1024||!request.headers.get('Content-Type')?.startsWith('application/json'))return respuesta(400,'Escribe un correo válido.');
+    const datos=await request.json().catch(()=>null);
+    const correo=typeof datos?.correo==='string'?datos.correo.trim().toLowerCase():'';
+    if(correo.length>180||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))return respuesta(400,'Escribe un correo válido.');
+    if(!env.GESTIONP_RECUPERACION||!env.GESTIONP_RECUPERACION_SESION||!env.GESTIONP_AUTH_CORREO||!env.GESTIONP_CORREO_FIRMA)return respuesta(503,NO_DISPONIBLE);
+    try{
+      const permitido=await registrarRecuperacion(env.GESTIONP_RECUPERACION,env.GESTIONP_CORREO_FIRMA,ip,correo);
+      if(permitido)contexto.waitUntil(recuperarCuenta(env,correo));
+      return respuesta(202);
+    }catch{
+      return respuesta(503,NO_DISPONIBLE);
+    }
+  }
+
   return {
-    async fetch(request,env) {
-      if(new URL(request.url).pathname!==RUTA)return env.ASSETS.fetch(request);
+    async fetch(request,env,contexto) {
+      const ruta=new URL(request.url).pathname;
+      if(ruta!==RUTA&&ruta!==RECUPERAR)return env.ASSETS.fetch(request);
       if(request.method!=='POST')return respuesta(405,'Método no permitido.');
+      if(ruta===RECUPERAR)return recuperar(request,env,contexto);
       const token=request.headers.get('Authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
       if(!token)return respuesta(401,'Inicia sesión para enviar el enlace.');
       const datos=await request.json().catch(()=>null);
@@ -106,25 +204,7 @@ export function crearServidor({databaseURL},consultar=fetch) {
         if(typeof perfil.correo!=='string'||!perfil.correo.includes('@'))return respuesta(422,'El usuario no tiene un correo válido.');
 
         if(!env.GESTIONP_AUTH_CORREO||!env.GESTIONP_CORREO_FIRMA)return respuesta(502,NO_DISPONIBLE);
-        const acceso=await autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO);
-        const generado=await consultar('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode',{
-          method:'POST',headers:{Authorization:'Bearer '+acceso,'Content-Type':'application/json','X-Firebase-Locale':'es'},
-          body:JSON.stringify({requestType:'PASSWORD_RESET',email:perfil.correo,targetProjectId:PROYECTO,returnOobLink:true}),
-          signal:AbortSignal.timeout(7000)
-        });
-        const datosEnlace=await generado.json();
-        const codigo=datosEnlace?.error?.message;
-        if(generado.status===429||codigo==='TOO_MANY_ATTEMPTS_TRY_LATER'||codigo==='QUOTA_EXCEEDED'){
-          return respuesta(429,'Se alcanzó el límite de envíos. Espera y vuelve a probar.');
-        }
-        if(codigo==='EMAIL_NOT_FOUND'||codigo==='USER_DISABLED')return respuesta(422,'El correo no tiene una cuenta de acceso activa.');
-        if(!generado.ok||typeof datosEnlace.oobLink!=='string')return respuesta(502,NO_DISPONIBLE);
-        const enlace=new URL(datosEnlace.oobLink);
-        if(enlace.origin!=='https://'+PROYECTO+'.firebaseapp.com'||enlace.pathname!=='/__/auth/action'
-          ||enlace.searchParams.get('mode')!=='resetPassword'||!enlace.searchParams.get('oobCode'))return respuesta(502,NO_DISPONIBLE);
-        enlace.searchParams.set('lang','es');
-        const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoRestablecer(perfil,enlace.href));
-        return enviado ? respuesta(200) : respuesta(502,NO_DISPONIBLE);
+        return await generarYEnviar(consultar,env,perfil);
       }catch{
         return respuesta(502,NO_DISPONIBLE);
       }
