@@ -410,7 +410,7 @@ guardar(restablecerUsuarioForm,async()=>{
   if(sesion!==ui)return;
   const respuesta=await fetch('/api/usuarios/restablecer-contrasena',{
     method:'POST',headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
-    body:JSON.stringify(objetivo),signal:AbortSignal.timeout(17000)
+    body:JSON.stringify(objetivo),signal:AbortSignal.timeout(36000)
   }).catch(()=>{throw new Error('No se pudo confirmar el envío del enlace. Inténtalo más tarde.');});
   const resultado=await respuesta.json().catch(()=>null);
   if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||'No se pudo confirmar el envío del enlace. Inténtalo más tarde.');

@@ -1,5 +1,75 @@
 const RUTA = '/api/usuarios/restablecer-contrasena';
 const NO_DISPONIBLE = 'No se pudo confirmar el envío del enlace. Inténtalo más tarde.';
+const PROYECTO = 'alcaldia-admin';
+const SITIO = 'https://gestionp.alcaldiadecharallave.com';
+const OAUTH = 'https://oauth2.googleapis.com/token';
+const SALIDA = 'https://correo-salida.alcaldiadecharallave.com/send';
+const utf8 = new TextEncoder();
+
+const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const segmento=valor=>base64url(utf8.encode(JSON.stringify(valor)));
+const escapar=texto=>texto.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function autorizarCorreo(consultar,secreto) {
+  const {email,key}=JSON.parse(secreto);
+  const pem=key.replace(/-----[^-]+-----|\s/g,'');
+  const algoritmo={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'};
+  const privada=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),c=>c.charCodeAt(0)),algoritmo,false,['sign']);
+  const ahora=Math.floor(Date.now()/1000);
+  const pedido=segmento({alg:'RS256',typ:'JWT'})+'.'+segmento({
+    iss:email,scope:'https://www.googleapis.com/auth/identitytoolkit',aud:OAUTH,iat:ahora,exp:ahora+300
+  });
+  const firma=await crypto.subtle.sign(algoritmo,privada,utf8.encode(pedido));
+  const res=await consultar(OAUTH,{
+    method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:pedido+'.'+base64url(new Uint8Array(firma))}),
+    signal:AbortSignal.timeout(6000)
+  });
+  const datos=await res.json();
+  if(!res.ok||typeof datos.access_token!=='string')throw new Error('No se autorizó la generación del enlace.');
+  return datos.access_token;
+}
+
+export function correoRestablecer({nombre,correo},enlace) {
+  const saludo=nombre?'Hola, '+nombre+'.':'Hola.';
+  const motivo='Se solicitó restablecer la contraseña de tu cuenta de Gestión Municipal.';
+  const seguridad='Si no esperabas este mensaje, puedes ignorarlo.';
+  return {
+    from:{email:'admin@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
+    to:[correo],subject:'Restablece tu contraseña de Gestión Municipal',
+    text:`${saludo}\n\n${motivo}\nPara elegir una nueva contraseña, abre este enlace:\n${enlace}\n\n${seguridad}\n\nGestión Municipal\nAlcaldía de Cristóbal Rojas`,
+    html:`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Restablece tu contraseña</title></head>
+<body style="margin:0;background:#edf3f5;color:#172e42;font:16px Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf3f5"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #cedde2;border-radius:16px;border-collapse:separate">
+<tr><td style="padding:20px 24px;background:#11283e;color:#fff;border-radius:15px 15px 0 0;border-bottom:4px solid #63c6ae">
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="${SITIO}/logos/cristobal-rojas.png" width="48" height="48" alt="Escudo municipal" style="display:block;border-radius:8px;background:#fff"></td><td style="color:#fff"><strong style="font-size:17px">Gestión Municipal</strong><br><span style="font-size:13px;color:#dceaf1">Alcaldía de Cristóbal Rojas</span></td></tr></table>
+</td></tr>
+<tr><td style="padding:28px 24px 24px">
+<h1 style="margin:0 0 16px;font-size:25px;line-height:1.2;color:#172e42">Restablece tu contraseña</h1>
+<p style="margin:0 0 10px;line-height:1.55;color:#172e42">${escapar(saludo)}</p>
+<p style="margin:0 0 24px;line-height:1.55;color:#31485b">${motivo} Usa el siguiente enlace para elegir una nueva.</p>
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0e6258" style="background:#0e6258;border-radius:8px"><a href="${escapar(enlace)}" style="display:inline-block;padding:14px 18px;font:bold 15px Arial,sans-serif;color:#fff;text-decoration:none">Restablecer contraseña</a></td></tr></table>
+<p style="margin:24px 0 0;font-size:14px;line-height:1.5;color:#43596a">${seguridad}</p>
+</td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #dee8eb;color:#43596a;font-size:13px;line-height:1.5">Alcaldía de Cristóbal Rojas<br><a href="${SITIO}/" style="color:#0e6258">gestionp.alcaldiadecharallave.com</a></td></tr>
+</table></td></tr></table>
+</body></html>`
+  };
+}
+
+async function enviarCorreo(consultar,secreto,mensaje) {
+  const cuerpo=JSON.stringify({...mensaje,idempotency_key:crypto.randomUUID()});
+  const hora=String(Math.floor(Date.now()/1000));
+  const llave=await crypto.subtle.importKey('raw',utf8.encode(secreto),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const datos=await crypto.subtle.sign('HMAC',llave,utf8.encode(hora+'\n'+cuerpo));
+  const firma=Array.from(new Uint8Array(datos),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const envio=await consultar(SALIDA,{
+    method:'POST',headers:{'Content-Type':'application/json','X-Alcaldia-Timestamp':hora,'X-Alcaldia-Signature':firma},
+    body:cuerpo,signal:AbortSignal.timeout(14000)
+  });
+  return envio.ok&&(await envio.json()).queued===true;
+}
 
 function respuesta(status,error) {
   return Response.json(error ? {error} : {ok:true},{
@@ -8,7 +78,7 @@ function respuesta(status,error) {
   });
 }
 
-export function crearServidor({databaseURL,apiKey},consultar=fetch) {
+export function crearServidor({databaseURL},consultar=fetch) {
   return {
     async fetch(request,env) {
       if(new URL(request.url).pathname!==RUTA)return env.ASSETS.fetch(request);
@@ -34,19 +104,26 @@ export function crearServidor({databaseURL,apiKey},consultar=fetch) {
         if((perfil.revision??0)!==datos.revision)return respuesta(409,'El usuario cambió. Cierra este formulario y vuelve a abrirlo.');
         if(typeof perfil.correo!=='string'||!perfil.correo.includes('@'))return respuesta(422,'El usuario no tiene un correo válido.');
 
-        const destino=new URL('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode');
-        destino.searchParams.set('key',apiKey);
-        const envio=await consultar(destino,{
-          method:'POST',headers:{'Content-Type':'application/json','X-Firebase-Locale':'es'},
-          body:JSON.stringify({requestType:'PASSWORD_RESET',email:perfil.correo}),signal:AbortSignal.timeout(8000)
+        if(!env.GESTIONP_AUTH_CORREO||!env.GESTIONP_CORREO_FIRMA)return respuesta(502,NO_DISPONIBLE);
+        const acceso=await autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO);
+        const generado=await consultar('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode',{
+          method:'POST',headers:{Authorization:'Bearer '+acceso,'Content-Type':'application/json','X-Firebase-Locale':'es'},
+          body:JSON.stringify({requestType:'PASSWORD_RESET',email:perfil.correo,targetProjectId:PROYECTO,returnOobLink:true}),
+          signal:AbortSignal.timeout(7000)
         });
-        if(envio.ok){await envio.json();return respuesta(200);}
-        const codigo=(await envio.json().catch(()=>null))?.error?.message;
-        if(envio.status===429||codigo==='TOO_MANY_ATTEMPTS_TRY_LATER'||codigo==='QUOTA_EXCEEDED'){
+        const datosEnlace=await generado.json();
+        const codigo=datosEnlace?.error?.message;
+        if(generado.status===429||codigo==='TOO_MANY_ATTEMPTS_TRY_LATER'||codigo==='QUOTA_EXCEEDED'){
           return respuesta(429,'Se alcanzó el límite de envíos. Espera y vuelve a probar.');
         }
         if(codigo==='EMAIL_NOT_FOUND'||codigo==='USER_DISABLED')return respuesta(422,'El correo no tiene una cuenta de acceso activa.');
-        return respuesta(502,NO_DISPONIBLE);
+        if(!generado.ok||typeof datosEnlace.oobLink!=='string')return respuesta(502,NO_DISPONIBLE);
+        const enlace=new URL(datosEnlace.oobLink);
+        if(enlace.origin!=='https://'+PROYECTO+'.firebaseapp.com'||enlace.pathname!=='/__/auth/action'
+          ||enlace.searchParams.get('mode')!=='resetPassword'||!enlace.searchParams.get('oobCode'))return respuesta(502,NO_DISPONIBLE);
+        enlace.searchParams.set('lang','es');
+        const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoRestablecer(perfil,enlace.href));
+        return enviado ? respuesta(200) : respuesta(502,NO_DISPONIBLE);
       }catch{
         return respuesta(502,NO_DISPONIBLE);
       }

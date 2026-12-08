@@ -20,10 +20,9 @@ await writeFile(join(destino,'_headers'),[
   '  X-Content-Type-Options: nosniff','  Referrer-Policy: same-origin',''
 ].join('\n'));
 const cliente=await readFile(new URL('formularios-firebase.js',raiz),'utf8');
-const apiKey=cliente.match(/\bapiKey:\s*"([^"]+)"/)?.[1];
 const databaseURL=cliente.match(/\bdatabaseURL:\s*"([^"]+)"/)?.[1];
-if(!apiKey||!databaseURL)throw new Error('Falta la configuración pública de Firebase.');
+if(!databaseURL)throw new Error('Falta la URL de la base de datos de Firebase.');
 const servidor=await readFile(new URL('gestionp/servidor.mjs',raiz),'utf8');
-await writeFile(join(destino,'_worker.js'),servidor+'\nexport default crearServidor('+JSON.stringify({apiKey,databaseURL})+');\n');
+await writeFile(join(destino,'_worker.js'),servidor+'\nexport default crearServidor('+JSON.stringify({databaseURL})+');\n');
 await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:['/api/usuarios/restablecer-contrasena'],exclude:[]}));
 console.log(destino);
