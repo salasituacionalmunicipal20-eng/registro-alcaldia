@@ -192,7 +192,7 @@ function abrirUsuario(id) {
   $('guardar-usuario').textContent=u?'Guardar cambios':'Crear usuario';
   $('ayuda-usuario').textContent=id&&id===miembro?'Puedes editar tu nombre.':u
     ?'Si cambias el correo, la persona deberá iniciar sesión con la nueva dirección verificada.'
-    :'El usuario puede establecer su contraseña desde la pantalla de acceso.';
+    :'Enviaremos un enlace al correo indicado para que la persona establezca su contraseña.';
   usuariosForm.elements.correo.readOnly=!!u&&id===miembro;
   usuariosForm.elements.rol.disabled=!!u&&id===miembro;
   if(u)for(const k of ['nombre','correo','rol'])usuariosForm.elements[k].value=u[k];
@@ -217,7 +217,7 @@ async function provisionarCorreo(correo,guardarAcceso) {
     }catch(error){
       if(error.code!=='auth/email-already-in-use')throw error;
     }
-    await guardarAcceso(user);
+    return await guardarAcceso(user);
   }catch(error){
     if(user&&/permission.denied/i.test(error.code||'')){
       const acceso=await leer('correos/'+claveCorreo(correo)).catch(()=>true);
@@ -373,6 +373,7 @@ guardar(reporteForm,async f=>{
 
 guardar(usuariosForm,async f=>{
   if(rol!=='admin')throw new Error('Solo los administradores pueden gestionar usuarios.');
+  const sesion=ui;
   const objetivo=usuarioEditado;
   const previo=objetivo?usuarioVigente(objetivo):null;
   const nombre=f.nombre.trim(),correo=f.correo.trim().toLowerCase();
@@ -382,16 +383,24 @@ guardar(usuariosForm,async f=>{
   if(duplicado)throw new Error('Ese correo ya tiene acceso a Gestión Municipal.');
   const guardarAcceso=async user=>{
     const id=objetivo?.id||user?.uid||push(nodo('usuarios')).key;
+    const revision=(previo?.revision??0)+1;
     const cambios={
-      ['usuarios/'+id]:{nombre,correo,rol:rolDestino,revision:(previo?.revision??0)+1},
+      ['usuarios/'+id]:{nombre,correo,rol:rolDestino,revision},
       ['correos/'+claveCorreo(correo)]:id
     };
     if(previo&&previo.correo.toLowerCase()!==correo)cambios['correos/'+claveCorreo(previo.correo)]=null;
     await update(nodo(),cambios);
+    return {id,revision};
   };
-  if(previo?.correo===correo)await guardarAcceso();
-  else await provisionarCorreo(correo,guardarAcceso);
-  aviso(previo?'Usuario actualizado.':'Acceso creado. El usuario puede establecer su contraseña desde la pantalla de acceso.');
+  const guardado=previo?.correo===correo?await guardarAcceso():await provisionarCorreo(correo,guardarAcceso);
+  if(sesion!==ui)return;
+  if(previo){aviso('Usuario actualizado.');return;}
+  try{
+    await enviarEnlaceUsuario(guardado,'alta');
+    if(sesion===ui)aviso('Acceso creado. Enlace para establecer la contraseña enviado a '+correo+'.');
+  }catch{
+    if(sesion===ui)aviso('Acceso creado. No se pudo confirmar el envío del enlace. Puedes volver a enviarlo desde Usuarios.',true);
+  }
 });
 
 guardar(eliminarUsuarioForm,async()=>{
@@ -402,18 +411,23 @@ guardar(eliminarUsuarioForm,async()=>{
   aviso('Acceso eliminado de Gestión Municipal.');
 });
 
+async function enviarEnlaceUsuario(objetivo,motivo) {
+  const sesion=ui;
+  const idToken=await persona.getIdToken();
+  if(sesion!==ui)throw new Error('La sesión cambió. Vuelve a iniciar sesión.');
+  const respuesta=await fetch('/api/usuarios/restablecer-contrasena',{
+    method:'POST',headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
+    body:JSON.stringify({...objetivo,motivo}),signal:AbortSignal.timeout(36000)
+  }).catch(()=>{throw new Error('No se pudo confirmar el envío del enlace. Inténtalo más tarde.');});
+  const resultado=await respuesta.json().catch(()=>null);
+  if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||'No se pudo confirmar el envío del enlace. Inténtalo más tarde.');
+}
+
 guardar(restablecerUsuarioForm,async()=>{
   const objetivo=usuarioParaRestablecer;
   const usuario=usuarioVigente(objetivo);
   const sesion=ui;
-  const idToken=await persona.getIdToken();
-  if(sesion!==ui)return;
-  const respuesta=await fetch('/api/usuarios/restablecer-contrasena',{
-    method:'POST',headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
-    body:JSON.stringify(objetivo),signal:AbortSignal.timeout(36000)
-  }).catch(()=>{throw new Error('No se pudo confirmar el envío del enlace. Inténtalo más tarde.');});
-  const resultado=await respuesta.json().catch(()=>null);
-  if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||'No se pudo confirmar el envío del enlace. Inténtalo más tarde.');
+  await enviarEnlaceUsuario(objetivo,'restablecer');
   if(sesion===ui)aviso('Enlace de restablecimiento enviado a '+usuario.correo+'.');
 });
 

@@ -36,12 +36,16 @@ async function probar({autorizacion=token,metodo='POST',datos={id,revision:2},pe
       return Response.json(codigo?{error:{message:codigo}}:{oobLink:urlEnlace},{status:generacion});
     }
     assert.equal(destino.href,'https://correo-salida.alcaldiadecharallave.com/send');
-    const {html,text,to,from}=JSON.parse(opciones.body);
+    const {html,text,to,from,subject}=JSON.parse(opciones.body);
     assert.deepEqual(to,[correo]);
     assert.equal(from.email,'noreply@alcaldiadecharallave.com');
     assert(html.includes('Este buzón no se monitorea.'));
     assert(text.includes('Este buzón no se monitorea.'));
-    assert.match(html,/<a href="https:\/\/alcaldia-admin\.firebaseapp\.com\/__\/auth\/action[^>]+>Restablecer contraseña<\/a>/);
+    assert.match(html,/<a href="https:\/\/alcaldia-admin\.firebaseapp\.com\/__\/auth\/action[^>]+>(Establecer|Restablecer) contraseña<\/a>/);
+    const alta=datos.motivo==='alta';
+    assert.equal(subject,(alta?'Establece':'Restablece')+' tu contraseña de Gestión Municipal');
+    assert(html.includes('>'+(alta?'Establecer':'Restablecer')+' contraseña</a>'));
+    assert(html.includes('alt="Escudo municipal"'));
     if(perfil.nombre)assert(html.includes('Prueba &lt;Municipal&gt;'));
     assert(text.includes(enlace+'&lang=es'));
     const hora=opciones.headers['X-Alcaldia-Timestamp'];
@@ -74,4 +78,7 @@ assert.deepEqual(await probar({generacion:400,codigo:'TOO_MANY_ATTEMPTS_TRY_LATE
 assert.deepEqual(await probar({generacion:500}),[502,3]);
 assert.deepEqual(await probar({urlEnlace:'https://otro.example.test/__/auth/action?mode=resetPassword&oobCode=codigo-sintetico'}),[502,3]);
 assert.deepEqual(await probar({confirmado:false}),[502,4]);
-console.log('Restablecimiento de Gestión Municipal: 14 casos aprobados.');
+assert.deepEqual(await probar({datos:{id,revision:1,motivo:'alta'},perfil:{correo,revision:1}}),[200,4]);
+assert.deepEqual(await probar({datos:{id,revision:2,motivo:'alta'},permiso:403}),[403,1]);
+assert.deepEqual(await probar({datos:{id,revision:2,motivo:'otro'}}),[400,0]);
+console.log('Enlaces de contraseña de Gestión Municipal: 17 casos aprobados.');

@@ -32,17 +32,21 @@ async function autorizarCorreo(consultar,secreto) {
   return datos.access_token;
 }
 
-export function correoRestablecer({nombre,correo},enlace) {
+export function correoRestablecer({nombre,correo},enlace,alta=false) {
   const saludo=nombre?'Hola, '+nombre+'.':'Hola.';
-  const motivo='Se solicitó restablecer la contraseña de tu cuenta de Gestión Municipal.';
+  const titulo=alta?'Establece tu contraseña':'Restablece tu contraseña';
+  const boton=alta?'Establecer contraseña':'Restablecer contraseña';
+  const motivo=alta?'Ya tienes acceso a Gestión Municipal. Establece tu contraseña para entrar.'
+    :'Se solicitó restablecer la contraseña de tu cuenta de Gestión Municipal.';
+  const orientacion=alta?'Para establecer tu contraseña, abre este enlace:':'Para elegir una nueva contraseña, abre este enlace:';
   const seguridad='Si no esperabas este mensaje, puedes ignorarlo.';
   const ayuda='Este buzón no se monitorea. Si necesitas ayuda, comunícate con tu administrador de Gestión Municipal.';
   return {
     from:{email:'noreply@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
-    to:[correo],subject:'Restablece tu contraseña de Gestión Municipal',
-    text:`${saludo}\n\n${motivo}\nPara elegir una nueva contraseña, abre este enlace:\n${enlace}\n\n${seguridad}\n${ayuda}\n\nGestión Municipal\nAlcaldía de Cristóbal Rojas`,
+    to:[correo],subject:titulo+' de Gestión Municipal',
+    text:`${saludo}\n\n${motivo}\n${orientacion}\n${enlace}\n\n${seguridad}\n${ayuda}\n\nGestión Municipal\nAlcaldía de Cristóbal Rojas`,
     html:`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Restablece tu contraseña</title></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titulo}</title></head>
 <body style="margin:0;background:#edf3f5;color:#172e42;font:16px Arial,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf3f5"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #cedde2;border-radius:16px;border-collapse:separate">
@@ -50,10 +54,10 @@ export function correoRestablecer({nombre,correo},enlace) {
 <table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="${SITIO}/logos/cristobal-rojas.png" width="48" height="48" alt="Escudo municipal" style="display:block;border-radius:8px;background:#fff"></td><td style="color:#fff"><strong style="font-size:17px">Gestión Municipal</strong><br><span style="font-size:13px;color:#dceaf1">Alcaldía de Cristóbal Rojas</span></td></tr></table>
 </td></tr>
 <tr><td style="padding:28px 24px 24px">
-<h1 style="margin:0 0 16px;font-size:25px;line-height:1.2;color:#172e42">Restablece tu contraseña</h1>
+<h1 style="margin:0 0 16px;font-size:25px;line-height:1.2;color:#172e42">${titulo}</h1>
 <p style="margin:0 0 10px;line-height:1.55;color:#172e42">${escapar(saludo)}</p>
-<p style="margin:0 0 24px;line-height:1.55;color:#31485b">${motivo} Usa el siguiente enlace para elegir una nueva.</p>
-<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0e6258" style="background:#0e6258;border-radius:8px"><a href="${escapar(enlace)}" style="display:inline-block;padding:14px 18px;font:bold 15px Arial,sans-serif;color:#fff;text-decoration:none">Restablecer contraseña</a></td></tr></table>
+<p style="margin:0 0 24px;line-height:1.55;color:#31485b">${motivo}</p>
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0e6258" style="background:#0e6258;border-radius:8px"><a href="${escapar(enlace)}" style="display:inline-block;padding:14px 18px;font:bold 15px Arial,sans-serif;color:#fff;text-decoration:none">${boton}</a></td></tr></table>
 <p style="margin:24px 0 0;font-size:14px;line-height:1.5;color:#43596a">${seguridad}</p>
 </td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #dee8eb;color:#43596a;font-size:13px;line-height:1.5">${ayuda}<br><br>Alcaldía de Cristóbal Rojas<br><a href="${SITIO}/" style="color:#0e6258">gestionp.alcaldiadecharallave.com</a></td></tr>
@@ -82,7 +86,7 @@ function respuesta(status,error) {
   });
 }
 
-async function generarYEnviar(consultar,env,perfil,acceso) {
+async function generarYEnviar(consultar,env,perfil,acceso,alta=false) {
   const generado=await consultar('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode',{
     method:'POST',headers:{Authorization:'Bearer '+acceso,'Content-Type':'application/json','X-Firebase-Locale':'es'},
     body:JSON.stringify({requestType:'PASSWORD_RESET',email:perfil.correo,targetProjectId:PROYECTO,returnOobLink:true}),
@@ -99,7 +103,7 @@ async function generarYEnviar(consultar,env,perfil,acceso) {
   if(enlace.origin!=='https://'+PROYECTO+'.firebaseapp.com'||enlace.pathname!=='/__/auth/action'
     ||enlace.searchParams.get('mode')!=='resetPassword'||!enlace.searchParams.get('oobCode'))return respuesta(502,NO_DISPONIBLE);
   enlace.searchParams.set('lang','es');
-  const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoRestablecer(perfil,enlace.href));
+  const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoRestablecer(perfil,enlace.href,alta));
   return enviado ? respuesta(200) : respuesta(502,NO_DISPONIBLE);
 }
 
@@ -202,6 +206,8 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
         ||!Number.isSafeInteger(datos.revision)||datos.revision<0){
         return respuesta(400,'La selección del usuario no es válida.');
       }
+      const motivo=datos.motivo??'restablecer';
+      if(motivo!=='alta'&&motivo!=='restablecer')return respuesta(400,'El tipo de enlace no es válido.');
 
       try{
         // La lectura de la colección de usuarios está reservada a administradores.
@@ -218,7 +224,7 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
 
         if(!env.GESTIONP_AUTH_CORREO||!env.GESTIONP_CORREO_FIRMA)return respuesta(502,NO_DISPONIBLE);
         const acceso=await autorizarCorreo(consultar,env.GESTIONP_AUTH_CORREO);
-        return await generarYEnviar(consultar,env,perfil,acceso);
+        return await generarYEnviar(consultar,env,perfil,acceso,motivo==='alta');
       }catch{
         return respuesta(502,NO_DISPONIBLE);
       }
