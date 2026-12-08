@@ -1,5 +1,6 @@
-import {ESTADOS,claveCorreo,datosCorreoReporte,filtrarAgenda,hoy,ordenarAgenda,puedeEnviarAgenda} from './datos.mjs';
-import {FotosReporteInvalidas,generarPdfReporte,nombrePdfReporte} from './reporte-pdf.mjs';
+import {ESTADOS,MAX_REPORTES_CORREO,claveCorreo,datosCorreoReporte,filtrarAgenda,filtrarReportes,hoy,
+  nombrePdfReportes,ordenarAgenda,puedeEnviarAgenda} from './datos.mjs';
+import {FotosReporteInvalidas,crearPdfConsolidado,generarPdfReporte,nombrePdfReporte} from './reporte-pdf.mjs';
 import {generarPdfAgenda} from './agenda-pdf.mjs';
 
 const RUTA = '/api/usuarios/restablecer-contrasena';
@@ -7,9 +8,13 @@ const RECUPERAR = '/api/recuperar-contrasena';
 const REPORTE = '/api/reportes/enviar-correo';
 const PDF = '/api/reportes/pdf';
 const AGENDA_CORREO = '/api/agenda/enviar-correo';
+const REPORTES_CORREO = '/api/reportes/enviar-consolidado';
 const NO_DISPONIBLE = 'No se pudo confirmar el envío del enlace. Inténtalo más tarde.';
 const REPORTE_NO_ENVIADO = 'No se pudo confirmar el envío del reporte. Revisa antes de volver a enviarlo.';
 const AGENDA_NO_ENVIADA = 'No se pudo confirmar el envío de la agenda. Revisa antes de volver a enviarla.';
+const REPORTES_NO_ENVIADOS = 'No se pudo confirmar el envío de los reportes. Revisa antes de volver a enviarlos.';
+const ADJUNTO_DEMASIADO_GRANDE = 'El PDF supera los 15 MB. Acota los filtros o usa Descargar PDF.';
+const MAX_BYTES_ADJUNTO=15*1024*1024;
 const PROYECTO = 'alcaldia-admin';
 const SITIO = 'https://gestionp.alcaldiadecharallave.com';
 const OAUTH = 'https://oauth2.googleapis.com/token';
@@ -141,6 +146,23 @@ function correoAgenda(correo,pdf,dia,total) {
   };
 }
 
+function correoReportes(correo,pdf,fecha,total) {
+  const titulo='Reportes de actividades municipales';
+  const enlace=SITIO+'/?vista=reportes';
+  const cantidad=new Intl.NumberFormat('es-VE').format(total)+(total===1?' reporte':' reportes');
+  const introduccion='Adjuntamos un solo PDF con '+cantidad+' según los filtros seleccionados en Gestión Municipal.';
+  const nota='El documento incluye el detalle y las cuatro fotos de cada actividad.';
+  return {
+    from:remitenteMunicipal,to:[correo],subject:titulo+' · '+hoy(fecha),
+    attachments:[adjuntoPdf(pdf,nombrePdfReportes(fecha))],
+    text:[introduccion,nota,enlace].join('\n\n'),
+    html:plantillaCorreo({
+      titulo,contenido:`<p style="margin:0 0 24px;color:#31485b;line-height:1.5">${escapar(introduccion)}</p>`,
+      boton:'Abrir Reportes',enlace,nota
+    })
+  };
+}
+
 async function enviarCorreo(consultar,secreto,mensaje) {
   const cuerpo=JSON.stringify({...mensaje,idempotency_key:crypto.randomUUID()});
   const hora=String(Math.floor(Date.now()/1000));
@@ -216,25 +238,25 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
     return consultar(url,{cache:'no-store',signal:AbortSignal.timeout(6000)});
   }
 
-  async function autorizadoAgenda(token) {
+  async function accesoExportacion(token) {
     // Una consulta de solo claves comprueba el mismo permiso administrativo que la gestión de usuarios.
     const admin=await leerFirebase('usuarios',token,{shallow:'true'});
     const esAdmin=admin.ok;
     await admin.body?.cancel();
-    if(esAdmin)return true;
+    if(esAdmin)return {rol:'admin'};
     if(!sinPermiso(admin))throw new Error('No se pudo comprobar el rol.');
     const correo=correoDeSesion(token);
-    if(!correo)return false;
+    if(!correo)return null;
     const acceso=await leerFirebase('correos/'+encodeURIComponent(claveCorreo(correo)),token);
-    if(sinPermiso(acceso))return false;
+    if(sinPermiso(acceso))return null;
     if(!acceso.ok)throw new Error('No se pudo comprobar el vínculo.');
     const id=await acceso.json();
-    if(typeof id!=='string'||!/^[\w-]{1,128}$/.test(id))return false;
+    if(typeof id!=='string'||!/^[\w-]{1,128}$/.test(id))return null;
     const perfil=await leerFirebase('usuarios/'+id,token);
-    if(sinPermiso(perfil))return false;
+    if(sinPermiso(perfil))return null;
     if(!perfil.ok)throw new Error('No se pudo comprobar el perfil.');
     const miembro=await perfil.json();
-    return miembro?.correo===correo.toLowerCase()&&puedeEnviarAgenda(miembro.rol);
+    return miembro?.correo===correo.toLowerCase()&&puedeEnviarAgenda(miembro.rol)?{rol:miembro.rol,id}:null;
   }
 
   async function leerLogo(env) {
@@ -250,7 +272,7 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
     if(!env.GESTIONP_CORREO_FIRMA)return respuesta(502,AGENDA_NO_ENVIADA);
     const mensajePermiso='Solo los administradores y las secretarías pueden enviar la agenda.';
     try{
-      if(!await autorizadoAgenda(token))return respuesta(403,mensajePermiso);
+      if(!await accesoExportacion(token))return respuesta(403,mensajePermiso);
       const registro=await leerFirebase('agenda',token);
       if(sinPermiso(registro))return respuesta(403,mensajePermiso);
       if(!registro.ok)return respuesta(502,AGENDA_NO_ENVIADA);
@@ -262,6 +284,53 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
       return enviado?respuesta(200):respuesta(502,AGENDA_NO_ENVIADA);
     }catch{
       return respuesta(502,AGENDA_NO_ENVIADA);
+    }
+  }
+
+  async function enviarReportes(datos,token,env) {
+    const correo=typeof datos?.correo==='string'?datos.correo.trim():'';
+    if(!correoValido(correo))return respuesta(400,'Escribe un correo de destino válido.');
+    const {filtros,ids}=datos;
+    if(!validarFiltros(filtros)||!['municipio','responsable'].every(c=>typeof filtros[c]==='string'&&filtros[c].length<=325)
+      ||!Array.isArray(ids)||!ids.length)return respuesta(400,'Revisa los filtros de Reportes y vuelve a intentarlo.');
+    if(ids.length>MAX_REPORTES_CORREO)return respuesta(413,'Acota los filtros a '+MAX_REPORTES_CORREO+' reportes para enviar el PDF.');
+    if(ids.some(id=>typeof id!=='string'||!/^[\w-]{1,128}$/.test(id)))return respuesta(400,'La selección de reportes no es válida.');
+    if(!env.GESTIONP_CORREO_FIRMA)return respuesta(502,REPORTES_NO_ENVIADOS);
+    const mensajePermiso='No tienes permiso para enviar estos reportes.';
+    try{
+      const acceso=await accesoExportacion(token);
+      if(!acceso)return respuesta(403,mensajePermiso);
+      const registro=await leerFirebase('agenda',token);
+      if(sinPermiso(registro))return respuesta(403,mensajePermiso);
+      if(!registro.ok)return respuesta(502,REPORTES_NO_ENVIADOS);
+      const seleccion=filtrarReportes(ordenarAgenda(await registro.json()||{}),filtros,acceso.rol,acceso.id);
+      const solicitados=new Set(ids);
+      if(seleccion.length!==ids.length||seleccion.some(a=>!solicitados.has(a.id)))
+        return respuesta(409,'La lista de reportes cambió. Cierra el formulario y vuelve a abrirlo.');
+
+      const consolidado=crearPdfConsolidado(await leerLogo(env));
+      let bytesFotos=0;
+      for(let i=0;i<seleccion.length;i+=2){
+        const lote=await Promise.all(seleccion.slice(i,i+2).map(async actividad=>({
+          actividad,lecturas:await Promise.all(['reportes','fotos'].map(c=>leerFirebase(c+'/'+actividad.id,token)))
+        })));
+        for(const {actividad,lecturas} of lote){
+          if(lecturas.some(sinPermiso))return respuesta(403,mensajePermiso);
+          if(lecturas.some(r=>!r.ok))return respuesta(502,REPORTES_NO_ENVIADOS);
+          const [reporte,fotos]=await Promise.all(lecturas.map(r=>r.json()));
+          if(!reporte)return respuesta(409,'Un reporte ya no está disponible. Actualiza la lista.');
+          for(const foto of Object.values(fotos||{}))if(typeof foto==='string')bytesFotos+=foto.length*0.75;
+          if(bytesFotos>MAX_BYTES_ADJUNTO)return respuesta(413,ADJUNTO_DEMASIADO_GRANDE);
+          consolidado.agregar({actividad,reporte,fotos});
+        }
+      }
+      const pdf=consolidado.finalizar();
+      if(pdf.byteLength>MAX_BYTES_ADJUNTO)return respuesta(413,ADJUNTO_DEMASIADO_GRANDE);
+      const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoReportes(correo,pdf,Date.now(),seleccion.length));
+      return enviado?respuesta(200):respuesta(502,REPORTES_NO_ENVIADOS);
+    }catch(error){
+      if(error instanceof FotosReporteInvalidas)return respuesta(422,error.message);
+      return respuesta(502,REPORTES_NO_ENVIADOS);
     }
   }
 
@@ -355,14 +424,17 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
   return {
     async fetch(request,env,contexto) {
       const ruta=new URL(request.url).pathname;
-      if(ruta!==RUTA&&ruta!==RECUPERAR&&ruta!==REPORTE&&ruta!==PDF&&ruta!==AGENDA_CORREO)return env.ASSETS.fetch(request);
+      if(ruta!==RUTA&&ruta!==RECUPERAR&&ruta!==REPORTE&&ruta!==PDF&&ruta!==AGENDA_CORREO&&ruta!==REPORTES_CORREO)
+        return env.ASSETS.fetch(request);
       if(request.method!=='POST')return respuesta(405,'Método no permitido.');
       if(ruta===RECUPERAR)return recuperar(request,env,contexto);
       const token=request.headers.get('Authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
       if(!token&&ruta===AGENDA_CORREO)return respuesta(401,'Inicia sesión para enviar la agenda.');
+      if(!token&&ruta===REPORTES_CORREO)return respuesta(401,'Inicia sesión para enviar los reportes.');
       if(!token)return respuesta(401,ruta===REPORTE||ruta===PDF?'Inicia sesión para acceder al reporte.':'Inicia sesión para enviar el enlace.');
       const datos=await request.json().catch(()=>null);
       if(ruta===AGENDA_CORREO)return enviarAgenda(datos,token,env);
+      if(ruta===REPORTES_CORREO)return enviarReportes(datos,token,env);
       if(ruta===REPORTE||ruta===PDF)return procesarReporte(datos,token,env,ruta===PDF);
       if(typeof datos?.id!=='string'||!/^[\w-]{1,128}$/.test(datos.id)
         ||!Number.isSafeInteger(datos.revision)||datos.revision<0){

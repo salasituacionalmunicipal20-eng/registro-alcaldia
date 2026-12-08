@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f7f9fa">
   <title>Gestión Municipal · Cristóbal Rojas</title>
-  <link rel="stylesheet" href="/gestionp/estilo.css?v=6">
-  <script type="module" src="/gestionp/app.mjs?v=14"></script>
+  <link rel="stylesheet" href="/gestionp/estilo.css?v=7">
+  <script type="module" src="/gestionp/app.mjs?v=15"></script>
 </head>
 <body>
   <header class="marca">
@@ -73,8 +73,8 @@
               <label>Hasta <input id="hasta" type="date"></label>
               <label>Estado <select id="filtro"><option value="">Todos</option></select></label>
             </div>
-            <div class="barra exportacion-agenda">
-              <div class="barra resultados-agenda">
+            <div class="barra exportacion">
+              <div class="barra resultados-exportacion">
                 <p id="agenda-resumen" class="resumen" role="status">Cargando agenda…</p>
                 <button type="button" class="enlace-boton" id="limpiar-filtros" hidden>Limpiar filtros</button>
               </div>
@@ -84,7 +84,7 @@
                 <button type="button" class="primario" id="enviar-agenda" hidden disabled>Enviar agenda por correo</button>
               </div>
             </div>
-            <p id="estado-exportacion-agenda" class="resumen" role="status"></p>
+            <p id="estado-exportacion-agenda" class="resumen estado-exportacion" role="status"></p>
             <div id="agenda" class="lista"></div>
             <div class="vacio" id="vacio-agenda" hidden>
               <span class="icono-vacio" aria-hidden="true"></span>
@@ -95,10 +95,25 @@
         <section id="vista-reportes" aria-labelledby="reportes-titulo" hidden>
           <header class="barra cabecera-vista"><h1 id="reportes-titulo" tabindex="-1">Reportes de actividades</h1></header>
           <div class="panel">
-            <div class="barra consulta-lista">
+            <div class="filtros filtros-reportes" role="group" aria-label="Filtrar reportes">
               <label>Buscar reporte <input id="buscar-reporte" type="search" placeholder="Actividad, responsable o comuna"></label>
-              <p id="reportes-resumen" class="resumen" role="status"></p>
+              <label>Actividad desde <input id="reportes-desde" type="date"></label>
+              <label>Actividad hasta <input id="reportes-hasta" type="date"></label>
+              <label>Municipio <select id="reportes-municipio"><option value="">Todos los municipios</option></select></label>
+              <label>Responsable <select id="reportes-responsable"><option value="">Todos los responsables</option></select></label>
             </div>
+            <div class="barra exportacion">
+              <div class="barra resultados-exportacion">
+                <p id="reportes-resumen" class="resumen" role="status">Cargando reportes…</p>
+                <button type="button" class="enlace-boton" id="limpiar-filtros-reportes" hidden>Limpiar filtros</button>
+              </div>
+              <div class="acciones" role="group" aria-label="Exportar reportes">
+                <button type="button" class="secundario" id="descargar-consolidado" disabled>Descargar PDF</button>
+                <button type="button" class="primario" id="enviar-consolidado" disabled>Enviar reportes por correo</button>
+              </div>
+            </div>
+            <p id="limite-reportes" class="resumen estado-exportacion" role="status"></p>
+            <p id="estado-exportacion-reportes" class="resumen estado-exportacion" role="status"></p>
             <div id="reportes" class="lista"></div>
             <div class="vacio" id="vacio-reportes" hidden><span class="icono-vacio" aria-hidden="true"></span><p id="texto-vacio-reportes" role="status">Todavía no hay actividades reportadas.</p></div>
           </div>
@@ -183,6 +198,16 @@
       <h2 id="correo-agenda-titulo">Enviar agenda por correo</h2>
       <p class="muted" id="correo-agenda-resumen"></p>
       <dl class="ficha" id="correo-agenda-filtros" hidden></dl>
+      <label>Correo del destinatario <input type="email" name="correo" maxlength="180" autocomplete="email" required autofocus></label>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Enviar PDF</button></div>
+    </form>
+  </dialog>
+  <dialog id="correo-consolidado" class="dialogo-corto" aria-labelledby="correo-consolidado-titulo" aria-describedby="correo-consolidado-resumen">
+    <form id="form-correo-consolidado">
+      <h2 id="correo-consolidado-titulo">Enviar reportes por correo</h2>
+      <p class="muted" id="correo-consolidado-resumen"></p>
+      <dl class="ficha" id="correo-consolidado-filtros" hidden></dl>
       <label>Correo del destinatario <input type="email" name="correo" maxlength="180" autocomplete="email" required autofocus></label>
       <p class="error" role="alert" hidden></p>
       <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Enviar PDF</button></div>

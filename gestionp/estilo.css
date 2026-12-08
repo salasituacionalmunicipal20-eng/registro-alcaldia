@@ -179,17 +179,18 @@ input[type="file"] { font-size: .88rem; padding: 5px; }
 .pila, .lista, .campos, .filtros { display: grid; gap: 12px; }
 .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .filtros { grid-template-columns: minmax(140px, 2fr) repeat(3, minmax(110px, 1fr)); margin-bottom: 18px; }
+.filtros-reportes { grid-template-columns: minmax(175px, 1.35fr) repeat(2, minmax(120px, 1fr)) minmax(145px, 1fr) minmax(175px, 1.4fr); }
 .ancho { grid-column: 1 / -1; }
 .muted, .resumen { color: var(--muted); font-size: .9rem; }
 .resumen { margin-bottom: 12px; }
-.exportacion-agenda {
+.exportacion {
   margin-bottom: 14px;
   padding-block: 10px;
   border-block: 1px solid var(--borde);
   gap: 8px 14px;
 }
-.exportacion-agenda .resumen, #estado-exportacion-agenda:empty { margin: 0; }
-.resultados-agenda { min-height: 44px; }
+.exportacion .resumen, .estado-exportacion:empty { margin: 0; }
+.resultados-exportacion { min-height: 44px; }
 .enlace-boton {
   padding-inline: 7px;
   color: var(--verde-oscuro);
@@ -307,6 +308,11 @@ legend { font-weight: 650; }
   .contenido:has(#acceso:not([hidden])) #acceso { grid-column: 2; grid-row: 2; width: 100%; }
 }
 
+@media (max-width: 1140px) {
+  .filtros-reportes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros-reportes label:first-child { grid-column: 1 / -1; }
+}
+
 @media (max-width: 1040px) {
   .registro-usuario { grid-template-columns: minmax(0, 1fr) auto; }
   .registro-usuario .acciones { grid-column: 1 / -1; justify-content: flex-start; }
@@ -327,6 +333,7 @@ legend { font-weight: 650; }
 @media (max-width: 600px) {
   .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filtros label:first-child, .filtros label:last-child { grid-column: 1 / -1; }
+  .filtros-reportes label:nth-child(4) { grid-column: 1 / -1; }
   .actividad, .actividad:not(.registro-usuario) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .actividad:not(.registro-usuario) .acciones { grid-column: auto; }
   .registro-usuario { grid-template-columns: minmax(0, 1fr); }
@@ -347,12 +354,13 @@ legend { font-weight: 650; }
   .ficha { gap: 3px; }
   .ficha dd { margin-bottom: 8px; }
   .cabecera-vista .acciones { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
-  .exportacion-agenda .acciones {
+  .exportacion .acciones {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     gap: 8px;
   }
-  .exportacion-agenda button { padding-inline: 6px; }
-  #enviar-agenda { grid-column: 1 / -1; }
+  .exportacion button { padding-inline: 6px; }
+  #vista-reportes .exportacion .acciones { grid-template-columns: minmax(0, 1fr); }
+  #enviar-agenda, #enviar-consolidado { grid-column: 1 / -1; }
 }

@@ -10,27 +10,50 @@ export function nombrePdfReporte(actividad,id) {
   return 'reporte-'+(nombre||id)+'.pdf';
 }
 
-export class FotosReporteInvalidas extends Error {}
+export class FotosReporteInvalidas extends Error {
+  constructor(actividad) { super('No están disponibles las cuatro fotos de «'+actividad+'».'); }
+}
 
 export async function generarPdfReporte({id,actividad,reporte,fotos,logo}) {
-  const {doc,ancho,texto,colocarImagen,encabezado,numerarPaginas}=crearPdfInstitucional({
+  const contexto=crearPdfInstitucional({
     titulo:'Reporte de actividad municipal',logo
   });
-  const contenido=ancho-2*MARGEN;
+  const {doc}=contexto;
   const fecha=new Date(reporte.creado_en??0);
   const firma=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+'\n'+reporte.creado_en));
   doc.setFileId(Array.from(new Uint8Array(firma).subarray(0,16),b=>b.toString(16).padStart(2,'0')).join(''));
   doc.setCreationDate(Number.isFinite(fecha.getTime())
     ?'D:'+fecha.toISOString().slice(0,19).replace(/[-T:]/g,'')+"+00'00'" : "D:19700101000000+00'00'");
+  dibujarReporte(contexto,{actividad,reporte,fotos});
+  contexto.numerarPaginas();
+  return doc.output('arraybuffer');
+}
 
-  if(!fotos||Object.keys(fotos).length!==4)throw new FotosReporteInvalidas();
+export function crearPdfConsolidado(logo) {
+  const contexto=crearPdfInstitucional({titulo:'Reportes de actividades municipales',logo});
+  let cantidad=0;
+  return {
+    agregar(datos) {
+      if(cantidad)contexto.doc.addPage();
+      dibujarReporte(contexto,datos,++cantidad);
+    },
+    finalizar() {
+      contexto.numerarPaginas();
+      return contexto.doc.output('arraybuffer');
+    }
+  };
+}
+
+function dibujarReporte({doc,ancho,texto,colocarImagen,encabezado},{actividad,reporte,fotos},indice=0) {
+  const contenido=ancho-2*MARGEN;
+  if(!fotos||Object.keys(fotos).length!==4)throw new FotosReporteInvalidas(actividad.actividad);
   const evidencias=Array.from({length:4},(_,i)=>{
     try{
       const datos=urlFoto(fotos[i]);
       const imagen=doc.getImageProperties(datos);
       if(!imagen.width||!imagen.height||imagen.fileType!=='JPEG')throw new Error();
       return {datos,imagen};
-    }catch{throw new FotosReporteInvalidas();}
+    }catch{throw new FotosReporteInvalidas(actividad.actividad);}
   });
 
   let y=53;
@@ -70,14 +93,19 @@ export async function generarPdfReporte({id,actividad,reporte,fotos,logo}) {
 
   doc.addPage();
   encabezado('Evidencia fotográfica');
-  const anchoFoto=(contenido-7)/2,altoFoto=98;
+  let inicio=51,altoFoto=98;
+  if(indice){
+    doc.setFont('helvetica','bold').setFontSize(11);
+    const titulo=doc.splitTextToSize(limpiarTextoPdf(actividad.actividad),contenido);
+    titulo.forEach((linea,i)=>texto(linea,MARGEN,48+i*INTERLINEADO,{estilo:'bold'}));
+    inicio=48+titulo.length*INTERLINEADO+4;
+    altoFoto=(PIE-inicio-8)/2;
+  }
+  const anchoFoto=(contenido-7)/2;
   evidencias.forEach(({datos,imagen},i)=>{
-    const x=MARGEN+(i%2)*(anchoFoto+7),arriba=51+Math.floor(i/2)*(altoFoto+8);
+    const x=MARGEN+(i%2)*(anchoFoto+7),arriba=inicio+Math.floor(i/2)*(altoFoto+8);
     doc.setDrawColor(BORDE).setFillColor('#f5f8fa').roundedRect(x,arriba,anchoFoto,altoFoto,2,2,'FD');
     texto('Foto '+(i+1),x+4,arriba+7,{size:10,color:VERDE,estilo:'bold'});
-    colocarImagen(datos,imagen,'JPEG','foto-'+i,x+4,arriba+12,anchoFoto-8,altoFoto-16);
+    colocarImagen(datos,imagen,'JPEG','foto-'+indice+'-'+i,x+4,arriba+12,anchoFoto-8,altoFoto-16);
   });
-
-  numerarPaginas();
-  return doc.output('arraybuffer');
 }

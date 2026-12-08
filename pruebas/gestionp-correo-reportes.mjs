@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {inflateSync} from 'node:zlib';
+import {MAX_REPORTES_CORREO} from '../gestionp/datos.mjs';
 import {crearServidor} from '../gestionp/servidor.mjs';
 
 const id='reporte-prueba',token='cabecera.carga.firma',correo='destino@example.test';
@@ -87,3 +89,57 @@ assert.deepEqual(await probar({fotos:evidencias.slice(0,3)}),[422,4]);
 assert.deepEqual(await probar({descargar:true,fotos:[foto,foto,'X',foto]}),[422,4]);
 assert.deepEqual(await probar({confirmado:false}),[502,5]);
 console.log('Reportes: descarga privada, adjunto PDF idéntico, cuatro fotos, permisos y destinatario único verificados.');
+
+const filtros={buscar:'actividad',desde:'2026-12-08',hasta:'2026-12-09',estado:'',
+  municipio:'Cristóbal Rojas',responsable:'Secretaría de prueba · Dirección de prueba'};
+const agenda={
+  primero:{...actividad,actividad:'Actividad uno'},
+  segundo:{...actividad,actividad:'Actividad dos',fecha:'2026-12-09'},
+  posterior:{...actividad,actividad:'Actividad posterior',fecha:'2026-12-10'},
+  municipio:{...actividad,actividad:'Actividad otro municipio',municipio:'Urdaneta'},
+  responsable:{...actividad,actividad:'Actividad otro responsable',unidad:'Otra dirección'}
+};
+async function probarConsolidado({datos={correo,filtros,ids:['primero','segundo']},statusAdmin=200,
+  fotosDisponibles=evidencias,tokenSesion=token}={}){
+  let correoEnviado;
+  const lecturas=[];
+  const envConsolidado={GESTIONP_CORREO_FIRMA:'firma para pruebas',ASSETS:{fetch:async()=>new Response(logo)}};
+  const app=crearServidor({databaseURL},async (direccion,opciones)=>{
+    const url=new URL(direccion);
+    if(url.origin===databaseURL){
+      assert.equal(url.searchParams.get('auth'),token);
+      lecturas.push(url.pathname);
+      if(url.pathname==='/gestionp/usuarios.json')return Response.json({}, {status:statusAdmin});
+      if(url.pathname==='/gestionp/agenda.json')return Response.json(agenda);
+      assert.match(url.pathname,/^\/gestionp\/(reportes|fotos)\/(primero|segundo)\.json$/);
+      return Response.json(url.pathname.startsWith('/gestionp/fotos/')?fotosDisponibles:reporte);
+    }
+    correoEnviado=JSON.parse(opciones.body);
+    return Response.json({queued:true});
+  });
+  const resultado=await app.fetch(new Request(new URL('/api/reportes/enviar-consolidado',ruta),{
+    method:'POST',headers:tokenSesion?{Authorization:'Bearer '+tokenSesion}:{},body:JSON.stringify(datos)
+  }),envConsolidado);
+  return {status:resultado.status,lecturas,correoEnviado};
+}
+
+const consolidado=await probarConsolidado();
+assert.equal(consolidado.status,200);
+assert.deepEqual(consolidado.correoEnviado.to,[correo]);
+assert.equal(consolidado.correoEnviado.attachments.length,1);
+assert.match(consolidado.correoEnviado.attachments[0].filename,/^reportes-municipales-\d{4}-\d{2}-\d{2}\.pdf$/);
+assert.equal(consolidado.correoEnviado.attachments[0].type,'application/pdf');
+const pdfBytes=Buffer.from(consolidado.correoEnviado.attachments[0].content,'base64');
+const contenidoPdf=pdfBytes.toString('latin1');
+assert.equal([...contenidoPdf.matchAll(/\/Type \/Page\b/g)].length,4);
+const textoPdf=[...contenidoPdf.matchAll(/\/Length (\d+)\s*\/Filter \/FlateDecode\s*>>\s*stream\r?\n/g)]
+  .map(m=>inflateSync(pdfBytes.subarray(m.index+m[0].length,m.index+m[0].length+Number(m[1]))).toString('latin1')).join('\n');
+assert(textoPdf.includes('Actividad uno')&&textoPdf.includes('Actividad dos'));
+assert(!textoPdf.includes('Actividad posterior')&&!textoPdf.includes('Actividad otro'));
+assert.equal((await probarConsolidado({datos:{correo,filtros,ids:['primero']}})).status,409);
+assert.equal((await probarConsolidado({datos:{correo,filtros,ids:['primero','municipio']}})).status,409);
+assert.equal((await probarConsolidado({statusAdmin:403})).status,403);
+assert.equal((await probarConsolidado({tokenSesion:''})).status,401);
+assert.equal((await probarConsolidado({fotosDisponibles:evidencias.slice(0,3)})).status,422);
+assert.equal((await probarConsolidado({datos:{correo,filtros,ids:Array(MAX_REPORTES_CORREO+1).fill('primero')}})).status,413);
+console.log('Consolidado: filtros en el servidor, selección exacta, cuatro páginas, límites y permisos verificados.');

@@ -5,7 +5,8 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,
 import {prepararFoto} from '../reinado-carnaval-foto.mjs';
 import {urlFoto} from '../reinado-carnaval-datos.mjs';
 import {NODO,MUNICIPIOS,ESTADOS,ROLES,horaCarga,hoy,responsable,estado,puedeEditar,puedeEnviarAgenda,nuevaActividad,
-  cambiarEstado,nuevoReporte,aCsv,claveCorreo,ordenarAgenda,filtrarAgenda,normalizar} from './datos.mjs?v=5';
+  cambiarEstado,nuevoReporte,aCsv,claveCorreo,ordenarAgenda,filtrarAgenda,filtrarReportes,normalizar,
+  MAX_REPORTES_CORREO,nombrePdfReportes} from './datos.mjs?v=6';
 
 const $ = id=>document.getElementById(id);
 const nodo = ruta=>ref(db,NODO+(ruta?'/'+ruta:''));
@@ -15,6 +16,7 @@ const actividadForm = $('form-actividad');
 const reporteForm = $('form-reporte');
 const correoReporteForm = $('form-correo-reporte');
 const correoAgendaForm = $('form-correo-agenda');
+const correoConsolidadoForm = $('form-correo-consolidado');
 const estadoForm = $('form-estado');
 const usuariosForm = $('form-usuario');
 const eliminarUsuarioForm = $('form-eliminar-usuario');
@@ -23,6 +25,7 @@ const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,
 let persona, miembro, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, dejarPerfil, dejarVinculo, ui=0, detalle=0, cargada=false, seleccion;
 let usuarioEditado, usuarioParaEliminar, usuarioParaRestablecer;
 let reporteParaCorreo, filtrosParaCorreo, sesionDescargaAgenda;
+let consolidadoParaCorreo, sesionDescargaReportes;
 const fotos = Array(4).fill(null);
 const trabajos = new Set();
 const formatoNumero = new Intl.NumberFormat('es-VE');
@@ -140,18 +143,35 @@ function pintar() {
   $('exportar').disabled=!visibles.length;
   $('exportar-pdf').disabled=!visibles.length||sesionDescargaAgenda===ui;
   $('enviar-agenda').disabled=!visibles.length||!puedeEnviarAgenda(rol);
-  pintarReportes(actividades);
+  pintarReportes(actividades,true);
 }
 
-function pintarReportes(actividades=ordenarAgenda(agenda)) {
-  const permitidos=actividades.filter(a=>a.reportado&&puedeEditar(rol,miembro,a));
-  const buscar=$('buscar-reporte').value.trim();
-  const reportes=filtrarAgenda(permitidos,{buscar});
-  $('reportes-resumen').hidden=!reportes.length;
+function filtrosReportes() {
+  return {buscar:$('buscar-reporte').value.trim(),desde:$('reportes-desde').value,hasta:$('reportes-hasta').value,
+    municipio:$('reportes-municipio').value,responsable:$('reportes-responsable').value,estado:''};
+}
+
+function pintarReportes(actividades=ordenarAgenda(agenda),actualizarOpciones=false) {
+  if(!cargada||rol==='consulta')return;
+  const permitidos=filtrarReportes(actividades,{buscar:''},rol,miembro);
+  if(actualizarOpciones){
+    const select=$('reportes-responsable'),actual=select.value;
+    const valores=[...new Set([...permitidos.map(responsable),actual].filter(Boolean))]
+      .sort((a,b)=>a.localeCompare(b,'es'));
+    opciones(select,[['','Todos los responsables'],...valores.map(v=>[v,v])]);
+    select.value=actual;
+  }
+  const filtros=filtrosReportes();
+  const reportes=filtrarReportes(actividades,filtros,rol,miembro);
+  const excede=reportes.length>MAX_REPORTES_CORREO;
   $('reportes-resumen').textContent=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
+  $('limpiar-filtros-reportes').hidden=!Object.values(filtros).some(Boolean);
+  $('descargar-consolidado').disabled=!reportes.length||sesionDescargaReportes===ui;
+  $('enviar-consolidado').disabled=!reportes.length||excede;
+  $('limite-reportes').textContent=excede?'Acota los filtros a '+MAX_REPORTES_CORREO+' reportes para enviarlos por correo.':'';
   $('vacio-reportes').hidden=!!reportes.length;
   $('texto-vacio-reportes').textContent=permitidos.length
-    ?'No hay reportes que coincidan con la búsqueda.':'Todavía no hay actividades reportadas.';
+    ?'No hay reportes que coincidan con estos filtros.':'Todavía no hay actividades reportadas.';
   $('reportes').replaceChildren(...reportes.map(tarjeta));
 }
 
@@ -489,6 +509,12 @@ guardar(correoAgendaForm,async f=>{
   if(sesion===ui)$('estado-exportacion-agenda').textContent='Agenda enviada a '+correo+'.';
 });
 
+guardar(correoConsolidadoForm,async f=>{
+  const sesion=ui,correo=f.correo.trim();
+  await solicitarEnvio('/api/reportes/enviar-consolidado',{correo,...consolidadoParaCorreo});
+  if(sesion===ui)$('estado-exportacion-reportes').textContent='Reportes enviados a '+correo+'.';
+});
+
 guardar(restablecerUsuarioForm,async()=>{
   const objetivo=usuarioParaRestablecer;
   const usuario=usuarioVigente(objetivo);
@@ -508,18 +534,31 @@ $('limpiar-filtros').onclick=()=>{
   pintar();
   $('buscar').focus();
 };
+const camposFiltroReportes=['buscar-reporte','reportes-desde','reportes-hasta','reportes-municipio','reportes-responsable'];
+const municipiosReporte=Object.values(MUNICIPIOS).flat().sort((a,b)=>a.localeCompare(b,'es'));
+opciones($('reportes-municipio'),[['','Todos los municipios'],...municipiosReporte.map(v=>[v,v])]);
+for(const id of camposFiltroReportes)$(id).addEventListener('input',()=>pintarReportes());
+$('limpiar-filtros-reportes').onclick=()=>{
+  for(const id of camposFiltroReportes)$(id).value='';
+  pintarReportes();
+  $('buscar-reporte').focus();
+};
 for(const b of document.querySelectorAll('[data-vista]'))b.onclick=()=>vista(b.dataset.vista,true);
 for(const b of document.querySelectorAll('[data-cerrar]'))b.onclick=()=>b.closest('dialog').close();
 $('nueva').onclick=()=>abrirAlta('planificada');
 $('adicional').onclick=()=>abrirAlta('adicional');
 $('nuevo-usuario').onclick=()=>abrirUsuario();
 $('buscar-usuario').oninput=pintarUsuarios;
-$('buscar-reporte').oninput=()=>pintarReportes();
 function guardarArchivo(archivo,nombre) {
   const url=URL.createObjectURL(archivo);
   const link=document.createElement('a');
   link.href=url;link.download=nombre;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function cargarLogoPdf() {
+  const recurso=await fetch('/logos/cristobal-rojas.png',{signal:AbortSignal.timeout(10000)});
+  if(!recurso.ok)throw new Error('No se pudo cargar el logo de la Alcaldía.');
+  return new Uint8Array(await recurso.arrayBuffer());
 }
 $('exportar').onclick=()=>{
   guardarArchivo(new Blob([aCsv(filtradas())],{type:'text/csv;charset=utf-8'}),'agenda-municipal-'+hoy()+'.csv');
@@ -533,12 +572,7 @@ $('exportar-pdf').onclick=async()=>{
   $('exportar-pdf').disabled=true;
   estadoPdf.textContent='Preparando el PDF…';
   try{
-    const [{generarPdfAgenda},recursoLogo]=await Promise.all([
-      import('./agenda-pdf.bundle.mjs?v=1'),
-      fetch('/logos/cristobal-rojas.png',{signal:AbortSignal.timeout(10000)})
-    ]);
-    if(!recursoLogo.ok)throw new Error();
-    const logo=new Uint8Array(await recursoLogo.arrayBuffer());
+    const [{generarPdfAgenda},logo]=await Promise.all([import('./agenda-pdf.bundle.mjs?v=2'),cargarLogoPdf()]);
     if(ui!==sesion)return;
     const pdf=generarPdfAgenda(actividades,logo,fecha);
     guardarArchivo(new Blob([pdf],{type:'application/pdf'}),nombre);
@@ -551,6 +585,52 @@ $('exportar-pdf').onclick=async()=>{
       $('exportar-pdf').disabled=!filtradas().length;
     }
   }
+};
+$('descargar-consolidado').onclick=async()=>{
+  const actividades=filtrarReportes(ordenarAgenda(agenda),filtrosReportes(),rol,miembro);
+  if(!cargada||!actividades.length||sesionDescargaReportes===ui)return;
+  const sesion=ui,estadoPdf=$('estado-exportacion-reportes');
+  sesionDescargaReportes=sesion;
+  $('descargar-consolidado').disabled=true;
+  estadoPdf.textContent='Preparando el PDF de los reportes…';
+  try{
+    const [{crearPdfConsolidado},logo]=await Promise.all([import('./agenda-pdf.bundle.mjs?v=2'),cargarLogoPdf()]);
+    const documento=crearPdfConsolidado(logo);
+    for(let i=0;i<actividades.length;i+=2){
+      if(sesion!==ui)return;
+      const lote=await Promise.all(actividades.slice(i,i+2).map(async actividad=>{
+        const [reporte,fotos]=await Promise.all([leer('reportes/'+actividad.id),leer('fotos/'+actividad.id)]);
+        if(!reporte)throw new Error('El reporte de «'+actividad.actividad+'» ya no está disponible.');
+        return {actividad,reporte,fotos};
+      }));
+      if(sesion!==ui)return;
+      for(const datos of lote)documento.agregar(datos);
+    }
+    guardarArchivo(new Blob([documento.finalizar()],{type:'application/pdf'}),nombrePdfReportes());
+    estadoPdf.textContent='';
+  }catch(error){
+    if(sesion===ui)estadoPdf.textContent=textoError(error);
+  }finally{
+    if(sesion===ui){
+      sesionDescargaReportes=undefined;
+      $('descargar-consolidado').disabled=!filtrarReportes(ordenarAgenda(agenda),filtrosReportes(),rol,miembro).length;
+    }
+  }
+};
+$('enviar-consolidado').onclick=()=>{
+  const filtros=filtrosReportes();
+  const reportes=filtrarReportes(ordenarAgenda(agenda),filtros,rol,miembro);
+  if(!cargada||!reportes.length||reportes.length>MAX_REPORTES_CORREO)return;
+  consolidadoParaCorreo={filtros,ids:reportes.map(a=>a.id)};
+  correoConsolidadoForm.reset();
+  const ficha=$('correo-consolidado-filtros');
+  ficha.replaceChildren();
+  for(const [campo,valor] of [['Buscar',filtros.buscar],['Desde',filtros.desde],['Hasta',filtros.hasta],
+    ['Municipio',filtros.municipio],['Responsable',filtros.responsable]])if(valor)par(ficha,campo,valor);
+  ficha.hidden=!ficha.childElementCount;
+  const total=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
+  $('correo-consolidado-resumen').textContent='Se adjuntará un solo PDF con '+total+' y sus fotos.';
+  dialogo('correo-consolidado');
 };
 $('enviar-agenda').onclick=()=>{
   if(!cargada||!puedeEnviarAgenda(rol))return;
@@ -624,8 +704,17 @@ async function iniciar(user){
   for(const d of document.querySelectorAll('dialog[open]'))d.close();
   agenda={};usuarios={};rol=null;miembro=null;cargada=false;persona=user;
   $('estado-exportacion-agenda').textContent='';
+  $('estado-exportacion-reportes').textContent='';
+  $('limite-reportes').textContent='';
+  $('reportes-resumen').textContent='Cargando reportes…';
+  $('reportes').replaceChildren();
+  $('vacio-reportes').hidden=true;
+  $('limpiar-filtros-reportes').hidden=true;
+  $('descargar-consolidado').disabled=true;
+  $('enviar-consolidado').disabled=true;
   filtrosParaCorreo=undefined;
-  $('buscar-reporte').value='';
+  consolidadoParaCorreo=undefined;
+  for(const id of camposFiltroReportes)$(id).value='';
   if(!user){aviso();return;}
   aviso('Comprobando el acceso…');$('usuario').textContent=user.email;
   try{
@@ -661,8 +750,9 @@ async function iniciar(user){
     $('agenda-resumen').hidden=false;$('agenda-resumen').textContent='Cargando agenda…';
     $('vacio-agenda').hidden=true;$('agenda').replaceChildren();
     for(const id of ['total-agenda','total-pendientes','total-ejecutadas','total-reportadas'])$(id).textContent='—';
-    vista('agenda');aviso();
-    let abrir= new URLSearchParams(location.search).get('reporte');
+    const parametros=new URLSearchParams(location.search);
+    vista(parametros.get('vista')==='reportes'&&rol!=='consulta'?'reportes':'agenda');aviso();
+    let abrir=parametros.get('reporte');
     dejarAgenda=onValue(nodo('agenda'),s=>{
       if(token!==ui)return;
       agenda=s.val()||{};cargada=true;pintar();

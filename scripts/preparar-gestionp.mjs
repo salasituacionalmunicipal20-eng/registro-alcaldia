@@ -39,11 +39,14 @@ await Promise.all([
   }),
   build({
     ...opcionesBundle,outfile:join(destino,'gestionp','agenda-pdf.bundle.mjs'),
-    entryPoints:[fileURLToPath(new URL('gestionp/agenda-pdf.mjs',raiz))]
+    stdin:{
+      contents:"export {generarPdfAgenda} from './gestionp/agenda-pdf.mjs';\nexport {crearPdfConsolidado} from './gestionp/reporte-pdf.mjs';",
+      resolveDir:fileURLToPath(raiz),sourcefile:'gestionp-pdf.mjs'
+    }
   })
 ]);
 await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:[
   '/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo',
-  '/api/reportes/pdf','/api/agenda/enviar-correo'
+  '/api/reportes/pdf','/api/agenda/enviar-correo','/api/reportes/enviar-consolidado'
 ],exclude:[]}));
 console.log(destino);

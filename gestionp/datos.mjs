@@ -30,6 +30,16 @@ export function filtrarAgenda(actividades,{desde,hasta,estado:filtro,buscar}) {
     (!q||normalizar([a.actividad,a.dependencia,a.municipio,responsable(a)].join(' ')).includes(q)));
 }
 
+// Cada envío consulta dos recursos de Firebase por reporte, además de permisos y correo.
+export const MAX_REPORTES_CORREO=22;
+export const nombrePdfReportes=(fecha=Date.now())=>'reportes-municipales-'+hoy(fecha)+'.pdf';
+
+export function filtrarReportes(actividades,filtros,rol,miembro) {
+  return filtrarAgenda(actividades,filtros).filter(a=>a.reportado&&puedeEditar(rol,miembro,a)&&
+    (!filtros.municipio||a.municipio===filtros.municipio)&&
+    (!filtros.responsable||responsable(a)===filtros.responsable));
+}
+
 function horario(fecha,hora) {
   const valor = Date.parse(fecha+'T00:00:00Z');
   if(!/^20\d{2}-\d{2}-\d{2}$/.test(fecha)||!Number.isFinite(valor)||new Date(valor).toISOString().slice(0,10)!==fecha)
