@@ -30,8 +30,8 @@ export function crearArchivosReportes(carpeta,ahora=Date.now) {
       const id=token(),estado={status:202,datos:{pendiente:true},creado:ahora()};
       trabajos.set(id,estado);
       void Promise.resolve().then(trabajo).then(async resultado=>{
-        estado.status=resultado.status;
         estado.datos=await resultado.json();
+        estado.status=resultado.status;
       }).catch(()=>{
         estado.status=502;
         estado.datos={error:ERROR_ENVIO};
