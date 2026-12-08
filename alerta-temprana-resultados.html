@@ -66,7 +66,7 @@
         .cerrar { background: #0a2351; color: #fff; border: none; border-radius: 8px; padding: 11px 16px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 16px; width: 100%; }
     </style>
     <script src="autofresh.js"></script>
-    <link rel="stylesheet" href="sala-paneles.css?v=20261207-interior">
+    <link rel="stylesheet" href="sala-paneles.css?v=20261208-movil">
 </head>
 <body class="sala-vista" data-sala="jornada">
     <div class="sala-cabecera-panel topbar">
@@ -86,7 +86,7 @@
                 <h2>📣 Compartir el formulario</h2>
                 <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
                     <img id="qr" width="150" height="150" style="border:1px solid #e2e8f0;border-radius:8px;" alt="QR" />
-                    <div style="flex:1;min-width:240px;">
+                    <div style="flex:1;min-width:min(100%,240px);">
                         <p style="color:#475569;font-size:14px;margin-bottom:8px;">Comparte este enlace o el QR con los enlaces comunales para que reporten novedades desde el territorio:</p>
                         <div style="font-size:22px;font-weight:800;color:#ea580c;margin-bottom:10px;" id="shortTxt">—</div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -94,7 +94,7 @@
                             <a id="btnWa" class="btn-exp" style="background:#16a34a;text-decoration:none;display:inline-block;" target="_blank" rel="noopener">💬 WhatsApp</a>
                             <a id="btnQrDl" class="btn-exp" style="background:#ea580c;text-decoration:none;display:inline-block;" download="qr-alerta-temprana.png">⬇️ Descargar QR</a>
                         </div>
-                        <div style="font-size:12px;color:#94a3b8;margin-top:8px;">Enlace completo: <span id="fullTxt"></span></div>
+                        <div class="sala-enlace-completo">Enlace completo: <span id="fullTxt"></span></div>
                     </div>
                 </div>
             </div>

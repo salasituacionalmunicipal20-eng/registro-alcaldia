@@ -87,6 +87,42 @@
   }
 }
 
+@media screen and (max-width: 600px) {
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    justify-items: center;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header > img {
+    block-size: 44px;
+    inline-size: auto;
+    max-inline-size: 100%;
+    object-fit: contain;
+  }
+
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header > .header-titles {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header h1 {
+    font-size: clamp(1.0625rem, 5.8vw, 1.4rem);
+    line-height: 1.2;
+  }
+
+  :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header p {
+    font-size: .75rem;
+    line-height: 1.35;
+  }
+}
+
 @media screen and (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) [data-panel-municipal="salud"] {
     --paper: var(--municipal-lienzo);
