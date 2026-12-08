@@ -169,7 +169,7 @@ async function verificarEnlace(cantidad,fotosDisponibles) {
   return casos.bytesGuardados;
 }
 
-const limite=15*1024*1024;
+const limite=15_000_000;
 assert(await verificarEnlace(MAX_REPORTES_CORREO+1,evidencias)<limite);
 const jpg=Buffer.from(foto,'base64url');
 const segmento=Buffer.alloc(60004,65);
@@ -177,5 +177,6 @@ segmento.set([255,254]);
 segmento.writeUInt16BE(segmento.length-2,2);
 const jpegGrande=Buffer.concat([jpg.subarray(0,-2),...Array(4).fill(segmento),jpg.subarray(-2)]).toString('base64url');
 assert(jpegGrande.length<350000);
-assert(await verificarEnlace(17,Array(4).fill(jpegGrande))>limite);
+const bytesPdfPorTamano=await verificarEnlace(16,Array(4).fill(jpegGrande));
+assert(bytesPdfPorTamano>limite&&bytesPdfPorTamano<15*1024*1024);
 console.log('Enlaces: envío validado por cantidad de reportes y, por separado, por tamaño real del PDF.');
