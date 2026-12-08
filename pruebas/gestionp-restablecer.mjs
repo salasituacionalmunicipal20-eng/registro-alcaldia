@@ -38,7 +38,9 @@ async function probar({autorizacion=token,metodo='POST',datos={id,revision:2},pe
     assert.equal(destino.href,'https://correo-salida.alcaldiadecharallave.com/send');
     const {html,text,to,from}=JSON.parse(opciones.body);
     assert.deepEqual(to,[correo]);
-    assert.equal(from.email,'admin@alcaldiadecharallave.com');
+    assert.equal(from.email,'noreply@alcaldiadecharallave.com');
+    assert(html.includes('Este buzón no se monitorea.'));
+    assert(text.includes('Este buzón no se monitorea.'));
     assert.match(html,/<a href="https:\/\/alcaldia-admin\.firebaseapp\.com\/__\/auth\/action[^>]+>Restablecer contraseña<\/a>/);
     if(perfil.nombre)assert(html.includes('Prueba &lt;Municipal&gt;'));
     assert(text.includes(enlace+'&lang=es'));

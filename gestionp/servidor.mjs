@@ -33,10 +33,11 @@ export function correoRestablecer({nombre,correo},enlace) {
   const saludo=nombre?'Hola, '+nombre+'.':'Hola.';
   const motivo='Se solicitó restablecer la contraseña de tu cuenta de Gestión Municipal.';
   const seguridad='Si no esperabas este mensaje, puedes ignorarlo.';
+  const ayuda='Este buzón no se monitorea. Si necesitas ayuda, comunícate con tu administrador de Gestión Municipal.';
   return {
-    from:{email:'admin@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
+    from:{email:'noreply@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
     to:[correo],subject:'Restablece tu contraseña de Gestión Municipal',
-    text:`${saludo}\n\n${motivo}\nPara elegir una nueva contraseña, abre este enlace:\n${enlace}\n\n${seguridad}\n\nGestión Municipal\nAlcaldía de Cristóbal Rojas`,
+    text:`${saludo}\n\n${motivo}\nPara elegir una nueva contraseña, abre este enlace:\n${enlace}\n\n${seguridad}\n${ayuda}\n\nGestión Municipal\nAlcaldía de Cristóbal Rojas`,
     html:`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Restablece tu contraseña</title></head>
 <body style="margin:0;background:#edf3f5;color:#172e42;font:16px Arial,sans-serif">
@@ -52,7 +53,7 @@ export function correoRestablecer({nombre,correo},enlace) {
 <table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0e6258" style="background:#0e6258;border-radius:8px"><a href="${escapar(enlace)}" style="display:inline-block;padding:14px 18px;font:bold 15px Arial,sans-serif;color:#fff;text-decoration:none">Restablecer contraseña</a></td></tr></table>
 <p style="margin:24px 0 0;font-size:14px;line-height:1.5;color:#43596a">${seguridad}</p>
 </td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid #dee8eb;color:#43596a;font-size:13px;line-height:1.5">Alcaldía de Cristóbal Rojas<br><a href="${SITIO}/" style="color:#0e6258">gestionp.alcaldiadecharallave.com</a></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #dee8eb;color:#43596a;font-size:13px;line-height:1.5">${ayuda}<br><br>Alcaldía de Cristóbal Rojas<br><a href="${SITIO}/" style="color:#0e6258">gestionp.alcaldiadecharallave.com</a></td></tr>
 </table></td></tr></table>
 </body></html>`
   };
