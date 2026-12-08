@@ -28,14 +28,22 @@ const administradorGeneral=cliente.match(/\bSUPER\s*=\s*'([^']+)'/)?.[1];
 if(!apiKey||!databaseURL||!administradorGeneral)throw new Error('Falta la configuración pública de Firebase.');
 const worker=join(destino,'_worker.js');
 await mkdir(worker);
-for(const archivo of ['servidor.mjs','datos.mjs'])await copyFile(new URL('gestionp/'+archivo,raiz),join(worker,archivo));
+const opcionesBundle={bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true};
 await Promise.all([
-  ['gestionp/reporte-pdf.mjs',join(worker,'reporte-pdf.mjs')],
-  ['gestionp/agenda-pdf.mjs',join(destino,'gestionp','agenda-pdf.bundle.mjs')]
-].map(([entrada,salida])=>build({
-  entryPoints:[fileURLToPath(new URL(entrada,raiz))],outfile:salida,
-  bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true
-})));
-await writeFile(join(worker,'index.js'),`import {crearServidor} from './servidor.mjs';\nexport default crearServidor(${JSON.stringify({databaseURL,apiKey,administradorGeneral})});\n`);
-await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:['/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo','/api/reportes/pdf'],exclude:[]}));
+  build({
+    ...opcionesBundle,outfile:join(worker,'index.js'),
+    stdin:{
+      contents:`import {crearServidor} from './gestionp/servidor.mjs';\nexport default crearServidor(${JSON.stringify({databaseURL,apiKey,administradorGeneral})});\n`,
+      resolveDir:fileURLToPath(raiz),sourcefile:'gestionp-worker.mjs'
+    }
+  }),
+  build({
+    ...opcionesBundle,outfile:join(destino,'gestionp','agenda-pdf.bundle.mjs'),
+    entryPoints:[fileURLToPath(new URL('gestionp/agenda-pdf.mjs',raiz))]
+  })
+]);
+await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:[
+  '/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo',
+  '/api/reportes/pdf','/api/agenda/enviar-correo'
+],exclude:[]}));
 console.log(destino);

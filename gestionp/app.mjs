@@ -4,8 +4,8 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,
   createUserWithEmailAndPassword,deleteUser,inMemoryPersistence,setPersistence,sendEmailVerification} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {prepararFoto} from '../reinado-carnaval-foto.mjs';
 import {urlFoto} from '../reinado-carnaval-datos.mjs';
-import {NODO,MUNICIPIOS,ESTADOS,ROLES,horaCarga,hoy,responsable,estado,puedeEditar,nuevaActividad,
-  cambiarEstado,nuevoReporte,aCsv,claveCorreo} from './datos.mjs?v=4';
+import {NODO,MUNICIPIOS,ESTADOS,ROLES,horaCarga,hoy,responsable,estado,puedeEditar,puedeEnviarAgenda,nuevaActividad,
+  cambiarEstado,nuevoReporte,aCsv,claveCorreo,ordenarAgenda,filtrarAgenda,normalizar} from './datos.mjs?v=5';
 
 const $ = id=>document.getElementById(id);
 const nodo = ruta=>ref(db,NODO+(ruta?'/'+ruta:''));
@@ -14,15 +14,15 @@ const campos = f=>Object.fromEntries(new FormData(f));
 const actividadForm = $('form-actividad');
 const reporteForm = $('form-reporte');
 const correoReporteForm = $('form-correo-reporte');
+const correoAgendaForm = $('form-correo-agenda');
 const estadoForm = $('form-estado');
 const usuariosForm = $('form-usuario');
 const eliminarUsuarioForm = $('form-eliminar-usuario');
 const restablecerUsuarioForm = $('form-restablecer-usuario');
 const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,t])=>new Option(t,v)));
-const normalizar = t=>String(t).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
 let persona, miembro, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, dejarPerfil, dejarVinculo, ui=0, detalle=0, cargada=false, seleccion;
 let usuarioEditado, usuarioParaEliminar, usuarioParaRestablecer;
-let reporteParaCorreo, sesionDescargaAgenda;
+let reporteParaCorreo, filtrosParaCorreo, sesionDescargaAgenda;
 const fotos = Array(4).fill(null);
 const trabajos = new Set();
 const formatoNumero = new Intl.NumberFormat('es-VE');
@@ -87,16 +87,12 @@ function ficha(dl,a) {
   ]) par(dl,t,v);
 }
 
-function ordenadas() {
-  return Object.entries(agenda).map(([id,a])=>({...a,id})).sort((a,b)=>
-    (a.fecha+a.hora).localeCompare(b.fecha+b.hora)||a.actividad.localeCompare(b.actividad,'es'));
+function filtrosAgenda() {
+  return {buscar:$('buscar').value.trim(),desde:$('desde').value,hasta:$('hasta').value,estado:$('filtro').value};
 }
 
-function filtradas(actividades=ordenadas()) {
-  const desde=$('desde').value,hasta=$('hasta').value,filtro=$('filtro').value,q=normalizar($('buscar').value.trim());
-  return actividades.filter(a=>(!desde||a.fecha>=desde)&&(!hasta||a.fecha<=hasta)&&
-    (!filtro||(a.reportado?'reportada':a.estado)===filtro)&&
-    (!q||normalizar([a.actividad,a.dependencia,a.municipio,responsable(a)].join(' ')).includes(q)));
+function filtradas(actividades=ordenarAgenda(agenda),filtros=filtrosAgenda()) {
+  return filtrarAgenda(actividades,filtros);
 }
 
 function tarjeta(a) {
@@ -128,24 +124,34 @@ function tarjeta(a) {
 
 function pintar() {
   if(!cargada||!persona)return;
-  const actividades=ordenadas();
-  const visibles=filtradas(actividades);
+  const actividades=ordenarAgenda(agenda);
+  const filtros=filtrosAgenda();
+  const visibles=filtradas(actividades,filtros);
   $('total-agenda').textContent=formatoNumero.format(actividades.length);
   $('total-pendientes').textContent=formatoNumero.format(actividades.filter(a=>['planificada','reprogramada'].includes(a.estado)).length);
   $('total-ejecutadas').textContent=formatoNumero.format(actividades.filter(a=>a.estado==='ejecutada').length);
   $('total-reportadas').textContent=formatoNumero.format(actividades.filter(a=>a.reportado).length);
   $('agenda').replaceChildren(...visibles.map(tarjeta));
-  $('agenda-resumen').hidden=!visibles.length;
+  $('agenda-resumen').hidden=false;
   $('agenda-resumen').textContent=formatoNumero.format(visibles.length)+(visibles.length===1?' actividad':' actividades');
   $('vacio-agenda').hidden=!!visibles.length;
   $('texto-vacio-agenda').textContent=actividades.length?'No hay coincidencias con estos filtros':'Todavía no hay actividades en la agenda';
-  $('limpiar-filtros').hidden=!actividades.length;
+  $('limpiar-filtros').hidden=!Object.values(filtros).some(Boolean);
   $('exportar').disabled=!visibles.length;
   $('exportar-pdf').disabled=!visibles.length||sesionDescargaAgenda===ui;
-  const reportes=actividades.filter(a=>a.reportado&&puedeEditar(rol,miembro,a));
+  $('enviar-agenda').disabled=!visibles.length||!puedeEnviarAgenda(rol);
+  pintarReportes(actividades);
+}
+
+function pintarReportes(actividades=ordenarAgenda(agenda)) {
+  const permitidos=actividades.filter(a=>a.reportado&&puedeEditar(rol,miembro,a));
+  const buscar=$('buscar-reporte').value.trim();
+  const reportes=filtrarAgenda(permitidos,{buscar});
   $('reportes-resumen').hidden=!reportes.length;
   $('reportes-resumen').textContent=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
   $('vacio-reportes').hidden=!!reportes.length;
+  $('texto-vacio-reportes').textContent=permitidos.length
+    ?'No hay reportes que coincidan con la búsqueda.':'Todavía no hay actividades reportadas.';
   $('reportes').replaceChildren(...reportes.map(tarjeta));
 }
 
@@ -476,6 +482,13 @@ guardar(correoReporteForm,async f=>{
   if(sesion===ui&&detalle===objetivo.detalle)$('ver-estado').textContent='Reporte enviado a '+correo+'.';
 });
 
+guardar(correoAgendaForm,async f=>{
+  const sesion=ui;
+  const correo=f.correo.trim();
+  await solicitarEnvio('/api/agenda/enviar-correo',{correo,filtros:filtrosParaCorreo});
+  if(sesion===ui)$('estado-exportacion-agenda').textContent='Agenda enviada a '+correo+'.';
+});
+
 guardar(restablecerUsuarioForm,async()=>{
   const objetivo=usuarioParaRestablecer;
   const usuario=usuarioVigente(objetivo);
@@ -488,10 +501,10 @@ opciones(actividadForm.elements.entidad,Object.keys(MUNICIPIOS).map(n=>[n,n]));
 opciones($('filtro'),[['','Todos'],...Object.entries(ESTADOS),['reportada','Reportada']]);
 actividadForm.elements.entidad.onchange=()=>municipio();
 estadoForm.elements.estado.onchange=actualizarFechas;
-const filtrosAgenda=['buscar','desde','hasta','filtro'];
-for(const id of filtrosAgenda)$(id).addEventListener('input',pintar);
+const camposFiltroAgenda=['buscar','desde','hasta','filtro'];
+for(const id of camposFiltroAgenda)$(id).addEventListener('input',pintar);
 $('limpiar-filtros').onclick=()=>{
-  for(const id of filtrosAgenda)$(id).value='';
+  for(const id of camposFiltroAgenda)$(id).value='';
   pintar();
   $('buscar').focus();
 };
@@ -501,6 +514,7 @@ $('nueva').onclick=()=>abrirAlta('planificada');
 $('adicional').onclick=()=>abrirAlta('adicional');
 $('nuevo-usuario').onclick=()=>abrirUsuario();
 $('buscar-usuario').oninput=pintarUsuarios;
+$('buscar-reporte').oninput=()=>pintarReportes();
 function guardarArchivo(archivo,nombre) {
   const url=URL.createObjectURL(archivo);
   const link=document.createElement('a');
@@ -513,8 +527,8 @@ $('exportar').onclick=()=>{
 $('exportar-pdf').onclick=async()=>{
   const actividades=filtradas();
   if(!cargada||!actividades.length||sesionDescargaAgenda===ui)return;
-  const sesion=ui, fecha=Date.now(), nombre='agenda-municipal-'+hoy()+'.pdf';
-  const estadoPdf=$('estado-pdf-agenda');
+  const sesion=ui, fecha=Date.now(), nombre='agenda-municipal-'+hoy(fecha)+'.pdf';
+  const estadoPdf=$('estado-exportacion-agenda');
   sesionDescargaAgenda=sesion;
   $('exportar-pdf').disabled=true;
   estadoPdf.textContent='Preparando el PDF…';
@@ -538,12 +552,38 @@ $('exportar-pdf').onclick=async()=>{
     }
   }
 };
+$('enviar-agenda').onclick=()=>{
+  if(!cargada||!puedeEnviarAgenda(rol))return;
+  const filtros=filtrosAgenda();
+  if(!filtradas(ordenarAgenda(agenda),filtros).length)return;
+  filtrosParaCorreo=filtros;
+  correoAgendaForm.reset();
+  const ficha=$('correo-agenda-filtros');
+  ficha.replaceChildren();
+  for(const [campo,valor] of [['Buscar',filtros.buscar],['Desde',filtros.desde],['Hasta',filtros.hasta],
+    ['Estado',filtros.estado==='reportada'?'Reportada':ESTADOS[filtros.estado]]]){
+    if(valor)par(ficha,campo,valor);
+  }
+  ficha.hidden=!ficha.childElementCount;
+  $('correo-agenda-resumen').textContent=ficha.hidden
+    ?'El PDF adjunto incluirá todas las actividades de la agenda.'
+    :'El PDF adjunto incluirá las actividades que coincidan con estos filtros.';
+  dialogo('correo-agenda');
+};
+$('mostrar-clave').onchange=e=>{
+  $('login').elements.clave.type=e.target.checked?'text':'password';
+};
 $('salir').onclick=()=>signOut(auth).catch(e=>aviso(textoError(e),true));
 $('login').onsubmit=async e=>{
   e.preventDefault();
   const {correo,clave}=campos(e.target);
   e.submitter.disabled=true;
-  try{await signInWithEmailAndPassword(auth,correo.trim(),clave);e.target.elements.clave.value='';}
+  try{
+    await signInWithEmailAndPassword(auth,correo.trim(),clave);
+    e.target.elements.clave.value='';
+    e.target.elements.clave.type='password';
+    $('mostrar-clave').checked=false;
+  }
   catch(error){aviso(textoError(error),true);}
   finally{e.submitter.disabled=false;}
 };
@@ -583,7 +623,9 @@ async function iniciar(user){
   $('rol-cuenta').hidden=true;
   for(const d of document.querySelectorAll('dialog[open]'))d.close();
   agenda={};usuarios={};rol=null;miembro=null;cargada=false;persona=user;
-  $('estado-pdf-agenda').textContent='';
+  $('estado-exportacion-agenda').textContent='';
+  filtrosParaCorreo=undefined;
+  $('buscar-reporte').value='';
   if(!user){aviso();return;}
   aviso('Comprobando el acceso…');$('usuario').textContent=user.email;
   try{
@@ -614,6 +656,7 @@ async function iniciar(user){
     $('sistema').dataset.rol=rol;
     $('nav-reportes').hidden=rol==='consulta';$('nav-usuarios').hidden=rol!=='admin';
     $('nueva').hidden=rol==='consulta';$('adicional').hidden=rol==='consulta';
+    $('enviar-agenda').hidden=!puedeEnviarAgenda(rol);$('enviar-agenda').disabled=true;
     $('sistema').hidden=false;
     $('agenda-resumen').hidden=false;$('agenda-resumen').textContent='Cargando agenda…';
     $('vacio-agenda').hidden=true;$('agenda').replaceChildren();

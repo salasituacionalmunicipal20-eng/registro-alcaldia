@@ -11,10 +11,24 @@ export const claveCorreo = correo => correo.toLowerCase().replace(/[%.$#\[\]\/]/
 const fechaHora = new Intl.DateTimeFormat('es-VE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Caracas'});
 const hoyCaracas = new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Caracas'});
 export const horaCarga = ms => Number.isFinite(ms) ? fechaHora.format(ms) : 'Pendiente de confirmación';
-export const hoy = () => hoyCaracas.format(Date.now());
+export const hoy = (fecha=Date.now()) => hoyCaracas.format(fecha);
 export const responsable = a => a.secretaria+' · '+a.unidad;
 export const estado = a => a.reportado ? 'Reportada' : ESTADOS[a.estado];
 export const puedeEditar = (rol, uid, a) => rol === 'admin' || (rol === 'secretario' && (!a || a.creado_por === uid));
+export const puedeEnviarAgenda = rol => rol==='admin'||rol==='secretario';
+export const normalizar = texto => String(texto).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
+
+export function ordenarAgenda(agenda) {
+  return Object.entries(agenda).map(([id,a])=>({...a,id})).sort((a,b)=>
+    (a.fecha+a.hora).localeCompare(b.fecha+b.hora)||a.actividad.localeCompare(b.actividad,'es'));
+}
+
+export function filtrarAgenda(actividades,{desde,hasta,estado:filtro,buscar}) {
+  const q=normalizar(buscar.trim());
+  return actividades.filter(a=>(!desde||a.fecha>=desde)&&(!hasta||a.fecha<=hasta)&&
+    (!filtro||(a.reportado?'reportada':a.estado)===filtro)&&
+    (!q||normalizar([a.actividad,a.dependencia,a.municipio,responsable(a)].join(' ')).includes(q)));
+}
 
 function horario(fecha,hora) {
   const valor = Date.parse(fecha+'T00:00:00Z');
