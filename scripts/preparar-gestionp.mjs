@@ -1,6 +1,8 @@
 import {copyFile,mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
 
 const raiz=new URL('../',import.meta.url);
 const destino=await mkdtemp(join(tmpdir(),'gestionp-pages-'));
@@ -27,6 +29,11 @@ if(!apiKey||!databaseURL||!administradorGeneral)throw new Error('Falta la config
 const worker=join(destino,'_worker.js');
 await mkdir(worker);
 for(const archivo of ['servidor.mjs','datos.mjs'])await copyFile(new URL('gestionp/'+archivo,raiz),join(worker,archivo));
+const {outputFiles:[pdf]}=await build({
+  entryPoints:[fileURLToPath(new URL('gestionp/reporte-pdf.mjs',raiz))],
+  bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,write:false
+});
+await writeFile(join(worker,'reporte-pdf.mjs'),pdf.contents);
 await writeFile(join(worker,'index.js'),`import {crearServidor} from './servidor.mjs';\nexport default crearServidor(${JSON.stringify({databaseURL,apiKey,administradorGeneral})});\n`);
-await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:['/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo'],exclude:[]}));
+await writeFile(join(destino,'_routes.json'),JSON.stringify({version:1,include:['/api/usuarios/restablecer-contrasena','/api/recuperar-contrasena','/api/reportes/enviar-correo','/api/reportes/pdf'],exclude:[]}));
 console.log(destino);

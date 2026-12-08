@@ -20,5 +20,8 @@
   "homepage": "https://github.com/salasituacionalmunicipal20-eng/registro-alcaldia#readme",
   "dependencies": {
     "jspdf": "^4.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

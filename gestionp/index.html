@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f7f9fa">
   <title>Gestión Municipal · Cristóbal Rojas</title>
   <link rel="stylesheet" href="/gestionp/estilo.css?v=4">
-  <script type="module" src="/gestionp/app.mjs?v=11"></script>
+  <script type="module" src="/gestionp/app.mjs?v=12"></script>
 </head>
 <body>
   <header class="marca">
@@ -158,7 +158,11 @@
       <dl id="ver-datos" class="ficha"></dl>
       <div id="ver-fotos" class="galeria"></div>
       <p id="ver-estado" class="muted" role="status"></p>
-      <div class="acciones pie"><button type="button" id="enviar-correo" class="primario" hidden>Enviar por correo</button><button type="button" class="secundario" data-cerrar>Cerrar</button></div>
+      <div class="acciones pie">
+        <button type="button" id="descargar-reporte" class="primario" hidden>Descargar PDF</button>
+        <button type="button" id="enviar-correo" class="secundario" hidden>Enviar por correo</button>
+        <button type="button" class="secundario" data-cerrar>Cerrar</button>
+      </div>
     </div>
   </dialog>
   <dialog id="correo-reporte" aria-labelledby="correo-reporte-titulo">
@@ -166,7 +170,7 @@
       <h2 id="correo-reporte-titulo">Enviar reporte por correo</h2>
       <p id="correo-reporte-actividad"></p>
       <label>Correo del destinatario <input type="email" name="correo" maxlength="180" required autofocus></label>
-      <p class="muted">El mensaje incluye el resumen y un enlace para consultar las fotos con una cuenta autorizada.</p>
+      <p class="muted">El correo llevará adjunto el reporte en PDF con las cuatro fotos.</p>
       <p class="error" role="alert" hidden></p>
       <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Enviar reporte</button></div>
     </form>

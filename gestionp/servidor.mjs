@@ -1,8 +1,10 @@
 import {claveCorreo,datosCorreoReporte} from './datos.mjs';
+import {FotosReporteInvalidas,generarPdfReporte,nombrePdfReporte} from './reporte-pdf.mjs';
 
 const RUTA = '/api/usuarios/restablecer-contrasena';
 const RECUPERAR = '/api/recuperar-contrasena';
 const REPORTE = '/api/reportes/enviar-correo';
+const PDF = '/api/reportes/pdf';
 const NO_DISPONIBLE = 'No se pudo confirmar el envío del enlace. Inténtalo más tarde.';
 const REPORTE_NO_ENVIADO = 'No se pudo confirmar el envío del reporte. Revisa antes de volver a enviarlo.';
 const PROYECTO = 'alcaldia-admin';
@@ -12,6 +14,12 @@ const SALIDA = 'https://correo-salida.alcaldiadecharallave.com/send';
 const utf8 = new TextEncoder();
 
 const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+function base64Adjunto(pdf) {
+  const bytes=new Uint8Array(pdf);
+  let binario='';
+  for(let i=0;i<bytes.length;i+=16384)binario+=String.fromCharCode(...bytes.subarray(i,i+16384));
+  return btoa(binario);
+}
 const segmento=valor=>base64url(utf8.encode(JSON.stringify(valor)));
 const escapar=texto=>texto.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -73,12 +81,12 @@ ${contenido}
 </body></html>`;
 }
 
-function correoReporte(actividad,reporte,correo,id) {
+function correoReporte(actividad,reporte,correo,id,pdf,nombre) {
   const enlace=new URL('/',SITIO);
   enlace.searchParams.set('reporte',id);
   const titulo='Reporte de actividad municipal';
   const asunto=titulo+' · '+actividad.actividad.replace(/\s+/g,' ').trim();
-  const nota='Para ver las fotos, abre el reporte e inicia sesión con una cuenta autorizada.';
+  const nota='Adjuntamos el reporte en PDF con sus cuatro fotos. También puedes consultar el registro en línea con una cuenta autorizada.';
   const datos=datosCorreoReporte(actividad,reporte);
   const contenido=`<p style="margin:0 0 12px;font-weight:bold;line-height:1.5;color:#172e42">${escapar(actividad.actividad)}</p>
 <div style="margin:0 0 24px;color:#31485b;line-height:1.5;overflow-wrap:anywhere">${datos.map(([campo,valor])=>
@@ -86,6 +94,7 @@ function correoReporte(actividad,reporte,correo,id) {
   return {
     from:{email:'admin@alcaldiadecharallave.com',name:'Gestión Municipal · Alcaldía de Cristóbal Rojas'},
     to:[correo],subject:asunto,
+    attachments:[{filename:nombre,type:'application/pdf',content:base64Adjunto(pdf)}],
     text:[actividad.actividad,...datos.map(([campo,valor])=>campo+' · '+valor),'',nota,enlace.href].join('\n'),
     html:plantillaCorreo({titulo,contenido,boton:'Abrir reporte',enlace:enlace.href,nota})
   };
@@ -160,28 +169,39 @@ export async function registrarRecuperacion(db,secreto,ip,correo,ahora=Math.floo
 export function crearServidor({databaseURL,apiKey,administradorGeneral},consultar=fetch) {
   let sesion;
 
-  async function enviarReporte(datos,token,env) {
+  async function procesarReporte(datos,token,env,descargar) {
     const id=datos?.id;
     const correo=typeof datos?.correo==='string'?datos.correo.trim():'';
+    const errorGeneral=descargar?'No se pudo preparar el PDF. Inténtalo de nuevo.':REPORTE_NO_ENVIADO;
     if(typeof id!=='string'||!/^[\w-]{1,128}$/.test(id))return respuesta(400,'Selecciona un reporte válido.');
-    if(correo.length>180||!/^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d.-]+\.[a-z]{2,}$/i.test(correo))return respuesta(400,'Escribe un correo de destino válido.');
-    if(!env.GESTIONP_CORREO_FIRMA)return respuesta(502,REPORTE_NO_ENVIADO);
+    if(!descargar&&(correo.length>180||!/^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d.-]+\.[a-z]{2,}$/i.test(correo)))return respuesta(400,'Escribe un correo de destino válido.');
+    if(!descargar&&!env.GESTIONP_CORREO_FIRMA)return respuesta(502,errorGeneral);
     try{
-      // Firebase verifica el permiso de lectura del reporte con la sesión de quien lo envía.
+      // Firebase autoriza con la sesión de quien descarga o envía el reporte.
       const leer=coleccion=>{
         const url=new URL('/gestionp/'+coleccion+'/'+id+'.json',databaseURL);
         url.searchParams.set('auth',token);
         return consultar(url,{cache:'no-store',signal:AbortSignal.timeout(6000)});
       };
-      const [registro,agenda]=await Promise.all([leer('reportes'),leer('agenda')]);
-      if([registro,agenda].some(r=>r.status===401||r.status===403))return respuesta(403,'No tienes permiso para enviar este reporte.');
-      if(!registro.ok||!agenda.ok)return respuesta(502,REPORTE_NO_ENVIADO);
-      const [reporte,actividad]=await Promise.all([registro.json(),agenda.json()]);
+      const lecturas=await Promise.all(['reportes','agenda','fotos'].map(leer));
+      if(lecturas.some(r=>r.status===401||r.status===403))return respuesta(403,'No tienes permiso para acceder a este reporte.');
+      if(lecturas.some(r=>!r.ok))return respuesta(502,errorGeneral);
+      const [reporte,actividad,fotos]=await Promise.all(lecturas.map(r=>r.json()));
       if(!reporte||!actividad?.reportado)return respuesta(404,'El reporte ya no está disponible.');
-      const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoReporte(actividad,reporte,correo,id));
-      return enviado?respuesta(200):respuesta(502,REPORTE_NO_ENVIADO);
-    }catch{
-      return respuesta(502,REPORTE_NO_ENVIADO);
+      const recursoLogo=await env.ASSETS.fetch(new Request(SITIO+'/logos/cristobal-rojas.png'));
+      if(!recursoLogo.ok)return respuesta(502,errorGeneral);
+      const logo=new Uint8Array(await recursoLogo.arrayBuffer());
+      const pdf=await generarPdfReporte({id,actividad,reporte,fotos,logo});
+      const nombre=nombrePdfReporte(actividad,id);
+      if(descargar)return new Response(pdf,{headers:{
+        'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+nombre+'"',
+        'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'
+      }});
+      const enviado=await enviarCorreo(consultar,env.GESTIONP_CORREO_FIRMA,correoReporte(actividad,reporte,correo,id,pdf,nombre));
+      return enviado?respuesta(200):respuesta(502,errorGeneral);
+    }catch(error){
+      if(error instanceof FotosReporteInvalidas)return respuesta(422,'El reporte debe tener sus cuatro fotos disponibles para generar el PDF.');
+      return respuesta(502,errorGeneral);
     }
   }
 
@@ -246,13 +266,13 @@ export function crearServidor({databaseURL,apiKey,administradorGeneral},consulta
   return {
     async fetch(request,env,contexto) {
       const ruta=new URL(request.url).pathname;
-      if(ruta!==RUTA&&ruta!==RECUPERAR&&ruta!==REPORTE)return env.ASSETS.fetch(request);
+      if(ruta!==RUTA&&ruta!==RECUPERAR&&ruta!==REPORTE&&ruta!==PDF)return env.ASSETS.fetch(request);
       if(request.method!=='POST')return respuesta(405,'Método no permitido.');
       if(ruta===RECUPERAR)return recuperar(request,env,contexto);
       const token=request.headers.get('Authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
-      if(!token)return respuesta(401,ruta===REPORTE?'Inicia sesión para enviar el reporte.':'Inicia sesión para enviar el enlace.');
+      if(!token)return respuesta(401,ruta===REPORTE||ruta===PDF?'Inicia sesión para acceder al reporte.':'Inicia sesión para enviar el enlace.');
       const datos=await request.json().catch(()=>null);
-      if(ruta===REPORTE)return enviarReporte(datos,token,env);
+      if(ruta===REPORTE||ruta===PDF)return procesarReporte(datos,token,env,ruta===PDF);
       if(typeof datos?.id!=='string'||!/^[\w-]{1,128}$/.test(datos.id)
         ||!Number.isSafeInteger(datos.revision)||datos.revision<0){
         return respuesta(400,'La selección del usuario no es válida.');

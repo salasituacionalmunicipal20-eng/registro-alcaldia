@@ -236,6 +236,9 @@ async function verActividad(id,conReporte=false) {
   $('ver-titulo').textContent=conReporte?'Reporte de actividad':'Actividad';
   ficha($('ver-datos'),a);
   $('ver-fotos').replaceChildren();
+  const pdf=$('descargar-reporte');
+  pdf.hidden=true;
+  pdf.disabled=false;
   $('enviar-correo').hidden=true;
   $('ver-estado').textContent=conReporte?'Cargando reporte y evidencias…':'';
   dialogo('ver');
@@ -251,12 +254,26 @@ async function verActividad(id,conReporte=false) {
       img.alt='Foto de la actividad '+(i+1);img.src=urlFoto(datos);
       return img;
     }));
+    pdf.onclick=async()=>{
+      const sesion=ui;
+      pdf.disabled=true;
+      $('ver-estado').textContent='Preparando el PDF…';
+      try{
+        await descargarReporte(id,()=>sesion===ui&&token===detalle&&$('ver').open);
+        if(sesion===ui&&token===detalle)$('ver-estado').textContent='';
+      }catch(e){
+        if(sesion===ui&&token===detalle)$('ver-estado').textContent=textoError(e);
+      }finally{
+        if(sesion===ui&&token===detalle)pdf.disabled=false;
+      }
+    };
     $('enviar-correo').onclick=()=>{
       reporteParaCorreo={id,detalle:token};
       correoReporteForm.reset();
       $('correo-reporte-actividad').textContent=a.actividad;
       dialogo('correo-reporte');
     };
+    pdf.hidden=false;
     $('enviar-correo').hidden=false;
     $('ver-estado').textContent='';
   }catch(e){if(token===detalle)$('ver-estado').textContent=textoError(e);}
@@ -416,17 +433,37 @@ guardar(eliminarUsuarioForm,async()=>{
   aviso('Acceso eliminado de Gestión Municipal.');
 });
 
-async function solicitarEnvio(ruta,datos) {
+async function peticionAutorizada(ruta,datos,mensaje) {
   const sesion=ui;
   const idToken=await persona.getIdToken();
   if(sesion!==ui)throw new Error('La sesión cambió. Vuelve a iniciar sesión.');
-  const mensaje='No se pudo confirmar el envío. Revisa antes de volver a intentarlo.';
   const respuesta=await fetch(ruta,{
     method:'POST',headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
     body:JSON.stringify(datos),signal:AbortSignal.timeout(36000)
   }).catch(()=>{throw new Error(mensaje);});
+  if(sesion!==ui)throw new Error('La sesión cambió. Vuelve a iniciar sesión.');
+  if(!respuesta.ok){
+    const resultado=await respuesta.json().catch(()=>null);
+    throw new Error(resultado?.error||mensaje);
+  }
+  return respuesta;
+}
+
+async function solicitarEnvio(ruta,datos) {
+  const mensaje='No se pudo confirmar el envío. Revisa antes de volver a intentarlo.';
+  const respuesta=await peticionAutorizada(ruta,datos,mensaje);
   const resultado=await respuesta.json().catch(()=>null);
-  if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||mensaje);
+  if(!resultado?.ok)throw new Error(resultado?.error||mensaje);
+}
+
+async function descargarReporte(id,detalleVigente) {
+  const mensaje='No se pudo descargar el PDF. Inténtalo de nuevo.';
+  const respuesta=await peticionAutorizada('/api/reportes/pdf',{id},mensaje);
+  if(respuesta.headers.get('Content-Type')!=='application/pdf')throw new Error(mensaje);
+  const archivo=await respuesta.blob();
+  if(!detalleVigente())return;
+  const nombre=respuesta.headers.get('Content-Disposition')?.match(/filename="([a-z0-9_-]+\.pdf)"/i)?.[1];
+  guardarArchivo(archivo,nombre||'reporte-municipal.pdf');
 }
 const enviarEnlaceUsuario=(objetivo,motivo)=>solicitarEnvio('/api/usuarios/restablecer-contrasena',{...objetivo,motivo});
 
@@ -463,10 +500,14 @@ $('nueva').onclick=()=>abrirAlta('planificada');
 $('adicional').onclick=()=>abrirAlta('adicional');
 $('nuevo-usuario').onclick=()=>abrirUsuario();
 $('buscar-usuario').oninput=pintarUsuarios;
-$('exportar').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([aCsv(filtradas())],{type:'text/csv;charset=utf-8'}));
-  const link=document.createElement('a');link.href=url;link.download='agenda-municipal-'+hoy()+'.csv';link.click();
+function guardarArchivo(archivo,nombre) {
+  const url=URL.createObjectURL(archivo);
+  const link=document.createElement('a');
+  link.href=url;link.download=nombre;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('exportar').onclick=()=>{
+  guardarArchivo(new Blob([aCsv(filtradas())],{type:'text/csv;charset=utf-8'}),'agenda-municipal-'+hoy()+'.csv');
 };
 $('salir').onclick=()=>signOut(auth).catch(e=>aviso(textoError(e),true));
 $('login').onsubmit=async e=>{
