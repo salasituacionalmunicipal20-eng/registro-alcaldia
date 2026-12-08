@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f7f9fa">
   <title>Gestión Municipal · Cristóbal Rojas</title>
-  <link rel="stylesheet" href="/gestionp/estilo.css?v=4">
-  <script type="module" src="/gestionp/app.mjs?v=12"></script>
+  <link rel="stylesheet" href="/gestionp/estilo.css?v=5">
+  <script type="module" src="/gestionp/app.mjs?v=13"></script>
 </head>
 <body>
   <header class="marca">
@@ -57,7 +57,6 @@
             <div class="acciones">
               <button type="button" class="primario" id="nueva" hidden>Planificar actividad</button>
               <button type="button" class="secundario" id="adicional" hidden>Actividad adicional</button>
-              <button type="button" class="secundario" id="exportar" disabled>Descargar agenda</button>
             </div>
           </header>
           <dl class="indicadores" aria-label="Resumen de la agenda">
@@ -73,7 +72,14 @@
               <label>Hasta <input id="hasta" type="date"></label>
               <label>Estado <select id="filtro"><option value="">Todos</option></select></label>
             </div>
-            <p id="agenda-resumen" class="resumen" role="status">Cargando agenda…</p>
+            <div class="barra exportacion-agenda">
+              <p id="agenda-resumen" class="resumen" role="status">Cargando agenda…</p>
+              <div class="acciones" role="group" aria-label="Descargar agenda">
+                <button type="button" class="secundario" id="exportar" disabled>Descargar CSV</button>
+                <button type="button" class="secundario" id="exportar-pdf" disabled>Descargar PDF</button>
+              </div>
+            </div>
+            <p id="estado-pdf-agenda" class="resumen" role="status"></p>
             <div id="agenda" class="lista"></div>
             <div class="vacio" id="vacio-agenda" hidden>
               <span class="icono-vacio" aria-hidden="true"></span>

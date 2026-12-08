@@ -72,10 +72,10 @@ const protegerCsv = v => {
   const s=String(v??'');
   return '"'+(/^[=+@\-\r\n\t]/.test(s) ? "'"+s : s).replaceAll('"','""')+'"';
 };
-export const aCsv = agenda => '\ufeff'+[
-  ['Fecha','Hora','Actividad','Responsable','Ejecución'],
-  ...agenda.map(a=>[a.fecha,a.hora,a.actividad,responsable(a),estado(a)])
-].map(f=>f.map(protegerCsv).join(';')).join('\r\n');
+export const COLUMNAS_AGENDA=['Fecha','Hora','Actividad','Responsable','Ejecución'];
+export const filaAgenda=a=>[a.fecha,a.hora,a.actividad,responsable(a),estado(a)];
+export const aCsv = agenda => '\ufeff'+[COLUMNAS_AGENDA,...agenda.map(filaAgenda)]
+  .map(f=>f.map(protegerCsv).join(';')).join('\r\n');
 
 export function datosCorreoReporte(a,r) {
   return [

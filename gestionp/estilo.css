@@ -91,6 +91,7 @@ p, dd { line-height: 1.5; }
 .barra { justify-content: space-between; }
 .cabecera-vista { align-items: center; margin-bottom: 22px; gap: 14px 20px; }
 .cabecera-vista .muted { margin: 5px 0 0; }
+.espacio[data-rol="consulta"] .cabecera-vista .acciones { display: none; }
 
 .indicadores {
   display: grid;
@@ -166,6 +167,8 @@ input[type="file"] { font-size: .88rem; padding: 5px; }
 .ancho { grid-column: 1 / -1; }
 .muted, .resumen { color: var(--muted); font-size: .9rem; }
 .resumen { margin-bottom: 12px; }
+.exportacion-agenda { justify-content: space-between; margin-bottom: 12px; }
+.exportacion-agenda .resumen, #estado-pdf-agenda:empty { margin: 0; }
 .mensaje, .error {
   border-radius: 8px;
   padding: 10px 13px;
@@ -298,7 +301,12 @@ legend { font-weight: 650; }
   .campos, .ficha { grid-template-columns: minmax(0, 1fr); }
   .ficha { gap: 3px; }
   .ficha dd { margin-bottom: 8px; }
-  .cabecera-vista .acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-  .cabecera-vista .acciones button:first-child:not([hidden]) { grid-column: 1 / -1; }
-  .espacio[data-rol="consulta"] .cabecera-vista .acciones { grid-template-columns: minmax(0, 1fr); }
+  .cabecera-vista .acciones { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .exportacion-agenda .acciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  .exportacion-agenda button { padding-inline: 6px; }
 }

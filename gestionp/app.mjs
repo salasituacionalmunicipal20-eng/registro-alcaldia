@@ -22,7 +22,7 @@ const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,
 const normalizar = t=>String(t).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
 let persona, miembro, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, dejarPerfil, dejarVinculo, ui=0, detalle=0, cargada=false, seleccion;
 let usuarioEditado, usuarioParaEliminar, usuarioParaRestablecer;
-let reporteParaCorreo;
+let reporteParaCorreo, sesionDescargaAgenda;
 const fotos = Array(4).fill(null);
 const trabajos = new Set();
 const formatoNumero = new Intl.NumberFormat('es-VE');
@@ -141,6 +141,7 @@ function pintar() {
   $('texto-vacio-agenda').textContent=actividades.length?'No hay coincidencias con estos filtros':'Todavía no hay actividades en la agenda';
   $('limpiar-filtros').hidden=!actividades.length;
   $('exportar').disabled=!visibles.length;
+  $('exportar-pdf').disabled=!visibles.length||sesionDescargaAgenda===ui;
   const reportes=actividades.filter(a=>a.reportado&&puedeEditar(rol,miembro,a));
   $('reportes-resumen').hidden=!reportes.length;
   $('reportes-resumen').textContent=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
@@ -509,6 +510,34 @@ function guardarArchivo(archivo,nombre) {
 $('exportar').onclick=()=>{
   guardarArchivo(new Blob([aCsv(filtradas())],{type:'text/csv;charset=utf-8'}),'agenda-municipal-'+hoy()+'.csv');
 };
+$('exportar-pdf').onclick=async()=>{
+  const actividades=filtradas();
+  if(!cargada||!actividades.length||sesionDescargaAgenda===ui)return;
+  const sesion=ui, fecha=Date.now(), nombre='agenda-municipal-'+hoy()+'.pdf';
+  const estadoPdf=$('estado-pdf-agenda');
+  sesionDescargaAgenda=sesion;
+  $('exportar-pdf').disabled=true;
+  estadoPdf.textContent='Preparando el PDF…';
+  try{
+    const [{generarPdfAgenda},recursoLogo]=await Promise.all([
+      import('./agenda-pdf.bundle.mjs?v=1'),
+      fetch('/logos/cristobal-rojas.png',{signal:AbortSignal.timeout(10000)})
+    ]);
+    if(!recursoLogo.ok)throw new Error();
+    const logo=new Uint8Array(await recursoLogo.arrayBuffer());
+    if(ui!==sesion)return;
+    const pdf=generarPdfAgenda(actividades,logo,fecha);
+    guardarArchivo(new Blob([pdf],{type:'application/pdf'}),nombre);
+    estadoPdf.textContent='';
+  }catch{
+    if(ui===sesion)estadoPdf.textContent='No se pudo preparar el PDF de la agenda. Intenta de nuevo.';
+  }finally{
+    if(ui===sesion){
+      sesionDescargaAgenda=undefined;
+      $('exportar-pdf').disabled=!filtradas().length;
+    }
+  }
+};
 $('salir').onclick=()=>signOut(auth).catch(e=>aviso(textoError(e),true));
 $('login').onsubmit=async e=>{
   e.preventDefault();
@@ -554,6 +583,7 @@ async function iniciar(user){
   $('rol-cuenta').hidden=true;
   for(const d of document.querySelectorAll('dialog[open]'))d.close();
   agenda={};usuarios={};rol=null;miembro=null;cargada=false;persona=user;
+  $('estado-pdf-agenda').textContent='';
   if(!user){aviso();return;}
   aviso('Comprobando el acceso…');$('usuario').textContent=user.email;
   try{
