@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f7f9fa">
   <title>Gestión Municipal · Cristóbal Rojas</title>
-  <link rel="stylesheet" href="/gestionp/estilo.css?v=2">
-  <script type="module" src="/gestionp/app.mjs?v=2"></script>
+  <link rel="stylesheet" href="/gestionp/estilo.css?v=3">
+  <script type="module" src="/gestionp/app.mjs?v=6"></script>
 </head>
 <body>
   <header class="marca">
@@ -92,7 +92,13 @@
         </section>
         <section id="vista-usuarios" aria-labelledby="usuarios-titulo" hidden>
           <header class="barra cabecera-vista"><h1 id="usuarios-titulo" tabindex="-1">Usuarios</h1><button type="button" class="primario" id="nuevo-usuario">Crear usuario</button></header>
-          <div class="panel"><div id="usuarios" class="lista"></div></div>
+          <div class="panel">
+            <div class="barra filtro-usuarios">
+              <label>Buscar usuario <input id="buscar-usuario" type="search" placeholder="Nombre o correo"></label>
+              <p id="resumen-usuarios" class="resumen" role="status">Cargando usuarios…</p>
+            </div>
+            <div id="usuarios" class="lista"></div>
+          </div>
         </section>
       </div>
     </div>
@@ -160,12 +166,27 @@
       <h2 id="usuario-titulo">Crear usuario</h2>
       <div class="campos">
         <label class="ancho">Nombre y apellido <input name="nombre" maxlength="120" required></label>
-        <label class="ancho">Correo <input type="email" name="correo" maxlength="180" required></label>
+        <label class="ancho">Correo de acceso <input type="email" name="correo" maxlength="180" required></label>
         <label class="ancho">Rol <select name="rol" required><option value="consulta">Solo agenda</option><option value="secretario">Secretaría</option><option value="admin">Administrador</option></select></label>
       </div>
-      <p class="muted">El usuario puede establecer su contraseña desde la pantalla de acceso.</p>
+      <p class="muted" id="ayuda-usuario"></p>
       <p class="error" role="alert" hidden></p>
-      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Crear usuario</button></div>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario" id="guardar-usuario">Crear usuario</button></div>
+    </form>
+  </dialog>
+  <dialog id="ficha-usuario" aria-labelledby="ficha-usuario-titulo">
+    <div>
+      <h2 id="ficha-usuario-titulo">Perfil de usuario</h2>
+      <dl id="datos-usuario" class="ficha"></dl>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cerrar</button></div>
+    </div>
+  </dialog>
+  <dialog id="eliminar-usuario" aria-labelledby="eliminar-usuario-titulo">
+    <form id="form-eliminar-usuario">
+      <h2 id="eliminar-usuario-titulo">Eliminar acceso</h2>
+      <p id="aviso-eliminar-usuario"></p>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar autofocus>Cancelar</button><button class="destructivo">Eliminar acceso</button></div>
     </form>
   </dialog>
 </body>

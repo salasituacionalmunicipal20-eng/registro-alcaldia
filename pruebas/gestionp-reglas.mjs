@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {initializeApp,deleteApp} from 'firebase-admin/app';
 import {getDatabase} from 'firebase-admin/database';
-import {NODO,nuevaActividad,cambiarEstado,nuevoReporte} from '../gestionp/datos.mjs';
+import {NODO,nuevaActividad,cambiarEstado,nuevoReporte,claveCorreo} from '../gestionp/datos.mjs';
 
 const host=process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 assert(/^127\.0\.0\.1:\d+$/.test(host||''),'Solo se permite la base del emulador.');
@@ -10,7 +10,7 @@ const config={projectId:'demo-reinado',databaseURL:'https://demo-reinado-default
 const timestamp={'.sv':'timestamp'};
 const appAdmin=initializeApp(config,'semilla');
 const papeles={admin:'admin',secretario:'secretario',otro:'secretario',consulta:'consulta'};
-const apps=Object.fromEntries(Object.keys(papeles).concat('anonimo','ajeno','sinverificar').map(uid=>[uid,initializeApp(
+const apps=Object.fromEntries(Object.keys(papeles).concat('anonimo','ajeno','sinverificar','nuevo-correo').map(uid=>[uid,initializeApp(
   {...config,databaseAuthVariableOverride:uid==='anonimo'?null:{uid,token:{email:uid+'@example.test',email_verified:uid!=='sinverificar'}}},uid
 )]));
 const base=getDatabase(appAdmin);
@@ -26,8 +26,27 @@ try{
     body:JSON.stringify({rules:{[NODO]:reglas.rules[NODO]}})
   });
   assert(carga.ok,await carga.text());
-  await base.ref(NODO+'/usuarios').set(Object.fromEntries(Object.entries(papeles).map(([uid,rol])=>[uid,{rol,nombre:uid,correo:uid+'@example.test'}])));
-  await base.ref(NODO+'/usuarios/sinverificar').set({rol:'secretario',nombre:'Sin verificar',correo:'sinverificar@example.test'});
+  const usuarios=Object.fromEntries(Object.entries({...papeles,sinverificar:'secretario'}).map(([uid,rol])=>[uid,{rol,nombre:uid,correo:uid+'@example.test'}]));
+  await base.ref(NODO).update({usuarios,correos:Object.fromEntries(Object.entries(usuarios).map(([uid,u])=>[claveCorreo(u.correo),uid]))});
+  const perfilNuevo={nombre:'Usuario de prueba',correo:'alta+crud@example.test',rol:'consulta',revision:1};
+  const alta={['usuarios/alta']:perfilNuevo,['correos/'+claveCorreo(perfilNuevo.correo)]:'alta'};
+  for(const papel of ['secretario','consulta','anonimo','sinverificar'])await rechazado(db[papel].update(alta));
+  await rechazado(db.admin.child('usuarios/alta').set(perfilNuevo));
+  await db.admin.update(alta);
+  assert.deepEqual((await db.admin.child('usuarios/alta').get()).val(),perfilNuevo);
+  await rechazado(db.otro.child('usuarios/alta').get());
+  await rechazado(db.consulta.child('correos/'+claveCorreo(perfilNuevo.correo)).get());
+  await rechazado(db.admin.child('correos/'+claveCorreo(perfilNuevo.correo)).remove());
+  await rechazado(db.admin.update({['usuarios/duplicado']:perfilNuevo,['correos/'+claveCorreo(perfilNuevo.correo)]:'duplicado'}));
+  const editado={...perfilNuevo,nombre:'Usuario editado',rol:'secretario',revision:2};
+  await db.admin.child('usuarios/alta').set(editado);
+  await rechazado(db.admin.child('usuarios/alta').set(perfilNuevo));
+  await rechazado(db.consulta.child('usuarios/alta').set({...editado,revision:3}));
+  await rechazado(db.secretario.child('usuarios/alta').remove());
+  await rechazado(db.admin.child('usuarios/admin/rol').set('consulta'));
+  await rechazado(db.admin.update({'usuarios/admin':null,['correos/'+claveCorreo(usuarios.admin.correo)]:null}));
+  await db.admin.update({'usuarios/alta':null,['correos/'+claveCorreo(perfilNuevo.correo)]:null});
+  assert(!(await db.admin.child('usuarios/alta').get()).exists());
   const id=db.secretario.child('agenda').push().key;
   const ruta='agenda/'+id;
   const inicial=nuevaActividad(maqueta,'secretario',timestamp);
@@ -65,6 +84,25 @@ try{
   await rechazado(db.anonimo.child('fotos/'+id).get());
   await rechazado(db.admin.child(ruta).remove());
   await rechazado(db.secretario.child('reportes/'+id).remove());
+  const emailNuevo='nuevo-correo@example.test';
+  const perfilReligado={...usuarios.secretario,correo:emailNuevo,revision:1};
+  const traslado={'usuarios/secretario':perfilReligado,['correos/'+claveCorreo(emailNuevo)]:'secretario',
+    ['correos/'+claveCorreo(usuarios.secretario.correo)]:null};
+  await rechazado(db.admin.child('usuarios/secretario').set(perfilReligado));
+  await rechazado(db.secretario.update(traslado));
+  await db.admin.update(traslado);
+  await rechazado(db.secretario.child('agenda').get());
+  await rechazado(db.secretario.child('fotos/'+id).get());
+  assert.equal((await db['nuevo-correo'].child('fotos/'+id).get()).numChildren(),4);
+  assert.equal((await db['nuevo-correo'].child('correos/'+claveCorreo(emailNuevo)).get()).val(),'secretario');
+  await rechazado(db['nuevo-correo'].child('usuarios').get());
+  const nuevaAsignada=db['nuevo-correo'].child('agenda').push();
+  await rechazado(nuevaAsignada.set(nuevaActividad(maqueta,'nuevo-correo',timestamp)));
+  await nuevaAsignada.set(nuevaActividad(maqueta,'secretario',timestamp));
+  await db.admin.update({'usuarios/secretario':null,['correos/'+claveCorreo(emailNuevo)]:null});
+  await rechazado(db['nuevo-correo'].child('agenda').get());
+  assert((await db.admin.child(ruta).get()).exists());
+  assert.equal((await db.admin.child('fotos/'+id).get()).numChildren(),4);
   const extra=db.admin.child('agenda').push();
   await extra.set(nuevaActividad({...maqueta,tipo:'adicional',entidad:'Distrito Capital',municipio:'Libertador'},'admin',timestamp));
   for(const estado of ['suspendida','no_ejecutada','ejecutada']){
@@ -72,7 +110,7 @@ try{
     await extra.set(cambiarEstado(anterior,{estado},timestamp));
     assert.equal((await extra.child('estado').get()).val(),estado);
   }
-  console.log('Gestión Municipal: altas, roles, reprogramación, cancelación, reporte atómico, cuatro fotos, privacidad y control de concurrencia.');
+  console.log('Gestión Municipal: CRUD de accesos limitado a administradores, correo único, cambio de identidad con historial, agenda, reporte y fotos privadas.');
 }finally{
   await Promise.all([appAdmin,...Object.values(apps)].map(app=>{getDatabase(app).goOffline();return deleteApp(app);}));
 }

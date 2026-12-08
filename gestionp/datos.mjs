@@ -6,6 +6,8 @@ export const MUNICIPIOS = {
 export const ESTADOS = {planificada:'Planificada', reprogramada:'Reprogramada', suspendida:'Suspendida',
   ejecutada:'Ejecutada', no_ejecutada:'No ejecutada'};
 export const ROLES = {admin:'Administrador', secretario:'Secretaría', consulta:'Solo agenda'};
+export const claveCorreo = correo => correo.toLowerCase().replace(/[%.$#\[\]\/]/g, caracter =>
+  '%'+caracter.charCodeAt(0).toString(16).toUpperCase());
 const fechaHora = new Intl.DateTimeFormat('es-VE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Caracas'});
 const hoyCaracas = new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Caracas'});
 export const horaCarga = ms => Number.isFinite(ms) ? fechaHora.format(ms) : 'Pendiente de confirmación';

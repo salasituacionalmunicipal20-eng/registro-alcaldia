@@ -5,7 +5,7 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswo
 import {prepararFoto} from '../reinado-carnaval-foto.mjs';
 import {urlFoto} from '../reinado-carnaval-datos.mjs';
 import {NODO,MUNICIPIOS,ESTADOS,ROLES,horaCarga,hoy,responsable,estado,puedeEditar,nuevaActividad,
-  cambiarEstado,nuevoReporte,aCsv,correoReporte} from './datos.mjs';
+  cambiarEstado,nuevoReporte,aCsv,correoReporte,claveCorreo} from './datos.mjs?v=3';
 
 const $ = id=>document.getElementById(id);
 const nodo = ruta=>ref(db,NODO+(ruta?'/'+ruta:''));
@@ -15,9 +15,11 @@ const actividadForm = $('form-actividad');
 const reporteForm = $('form-reporte');
 const estadoForm = $('form-estado');
 const usuariosForm = $('form-usuario');
+const eliminarUsuarioForm = $('form-eliminar-usuario');
 const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,t])=>new Option(t,v)));
 const normalizar = t=>String(t).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
-let persona, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, ui=0, detalle=0, cargada=false, seleccion;
+let persona, miembro, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, dejarPerfil, dejarVinculo, ui=0, detalle=0, cargada=false, seleccion;
+let usuarioEditado, usuarioParaEliminar;
 const fotos = Array(4).fill(null);
 const trabajos = new Set();
 const formatoNumero = new Intl.NumberFormat('es-VE');
@@ -109,7 +111,7 @@ function tarjeta(a) {
   const acciones=document.createElement('div');
   acciones.className='acciones';
   acciones.append(boton('Ver actividad',()=>verActividad(a.id)));
-  if(puedeEditar(rol,persona?.uid,a)) {
+  if(puedeEditar(rol,miembro,a)) {
     if(a.reportado) acciones.append(boton('Ver reporte',()=>verActividad(a.id,true)));
     else {
       acciones.append(boton('Actualizar estado',()=>abrirEstado(a)));
@@ -136,7 +138,7 @@ function pintar() {
   $('texto-vacio-agenda').textContent=actividades.length?'No hay coincidencias con estos filtros':'Todavía no hay actividades en la agenda';
   $('limpiar-filtros').hidden=!actividades.length;
   $('exportar').disabled=!visibles.length;
-  const reportes=actividades.filter(a=>a.reportado&&puedeEditar(rol,persona.uid,a));
+  const reportes=actividades.filter(a=>a.reportado&&puedeEditar(rol,miembro,a));
   $('reportes-resumen').hidden=!reportes.length;
   $('reportes-resumen').textContent=formatoNumero.format(reportes.length)+(reportes.length===1?' reporte':' reportes');
   $('vacio-reportes').hidden=!!reportes.length;
@@ -144,24 +146,78 @@ function pintar() {
 }
 
 function pintarUsuarios() {
-  const lista=Object.entries(usuarios).sort(([,a],[,b])=>a.nombre.localeCompare(b.nombre,'es'));
+  const termino=normalizar($('buscar-usuario').value.trim());
+  const lista=Object.entries(usuarios).filter(([,u])=>normalizar(u.nombre+' '+u.correo).includes(termino))
+    .sort(([,a],[,b])=>a.nombre.localeCompare(b.nombre,'es'));
+  $('resumen-usuarios').textContent=lista.length
+    ? formatoNumero.format(lista.length)+(lista.length===1?' usuario':' usuarios')
+    : termino?'No hay coincidencias':'No hay usuarios registrados';
   $('usuarios').replaceChildren(...lista.map(([id,u])=>{
     const fila=document.createElement('article'), info=document.createElement('div'), nombre=document.createElement('h3'), correo=document.createElement('p');
     fila.className='actividad registro-usuario';nombre.textContent=u.nombre;correo.textContent=u.correo;
     info.append(nombre,correo);
-    const etiqueta=document.createElement('label'), select=document.createElement('select');
-    etiqueta.append('Rol',select);
-    opciones(select,Object.entries(ROLES));select.value=u.rol;
-    select.disabled=id===persona.uid;
-    const guardar=boton('Guardar rol',async()=>{
-      guardar.disabled=true;
-      try{await set(nodo('usuarios/'+id),{...u,rol:select.value});aviso('Rol actualizado.');}
-      catch(e){aviso(textoError(e),true);guardar.disabled=false;}
-    });
-    guardar.disabled=true;select.onchange=()=>{guardar.disabled=select.value===u.rol;};
-    fila.append(info,etiqueta,guardar);
+    const etiqueta=document.createElement('span');
+    etiqueta.className='etiqueta';etiqueta.textContent=ROLES[u.rol];
+    const acciones=document.createElement('div');acciones.className='acciones';
+    acciones.append(boton('Ver perfil',()=>{
+      const ficha=$('datos-usuario');ficha.replaceChildren();
+      for(const [campo,valor] of [['Nombre',u.nombre],['Correo de acceso',u.correo],['Rol',ROLES[u.rol]]])par(ficha,campo,valor);
+      dialogo('ficha-usuario');
+    }),boton('Editar',()=>abrirUsuario(id)));
+    if(id!==miembro){
+      const eliminar=boton('Eliminar',()=>{
+        usuarioParaEliminar={id,revision:u.revision??0};
+        $('aviso-eliminar-usuario').textContent='¿Eliminar el acceso de '+u.nombre+' a Gestión Municipal?';
+        dialogo('eliminar-usuario');
+      });
+      eliminar.classList.add('danger-link');acciones.append(eliminar);
+    }
+    fila.append(info,etiqueta,acciones);
     return fila;
   }));
+}
+
+function abrirUsuario(id) {
+  usuariosForm.reset();
+  const u=usuarios[id];
+  usuarioEditado=u?{id,revision:u.revision??0}:null;
+  $('usuario-titulo').textContent=u?'Editar usuario':'Crear usuario';
+  $('guardar-usuario').textContent=u?'Guardar cambios':'Crear usuario';
+  $('ayuda-usuario').textContent=id&&id===miembro?'Puedes editar tu nombre.':u
+    ?'Si cambias el correo, la persona deberá iniciar sesión con la nueva dirección verificada.'
+    :'El usuario puede establecer su contraseña desde la pantalla de acceso.';
+  usuariosForm.elements.correo.readOnly=!!u&&id===miembro;
+  usuariosForm.elements.rol.disabled=!!u&&id===miembro;
+  if(u)for(const k of ['nombre','correo','rol'])usuariosForm.elements[k].value=u[k];
+  dialogo('editor-usuario');
+}
+
+function usuarioVigente(objetivo) {
+  if(rol!=='admin')throw new Error('Solo los administradores pueden gestionar usuarios.');
+  const u=usuarios[objetivo.id];
+  if(!u||(u.revision??0)!==objetivo.revision)throw new Error('El usuario cambió. Cierra este formulario y vuelve a abrirlo.');
+  return u;
+}
+
+async function provisionarCorreo(correo,guardarAcceso) {
+  const secundaria=initializeApp(auth.app.options,'gestionp-alta');
+  let user;
+  try{
+    const alta=getAuth(secundaria);
+    await setPersistence(alta,inMemoryPersistence);
+    try{
+      ({user}=await createUserWithEmailAndPassword(alta,correo,crypto.randomUUID()+crypto.randomUUID()));
+    }catch(error){
+      if(error.code!=='auth/email-already-in-use')throw error;
+    }
+    await guardarAcceso(user);
+  }catch(error){
+    if(user&&/permission.denied/i.test(error.code||'')){
+      const acceso=await leer('correos/'+claveCorreo(correo)).catch(()=>true);
+      if(!acceso)await deleteUser(user).catch(()=>{});
+    }
+    throw error;
+  }finally{await deleteApp(secundaria);}
 }
 
 async function verActividad(id,conReporte=false) {
@@ -260,17 +316,26 @@ for(let i=0;i<4;i++){
 function guardar(form,accion) {
   form.addEventListener('submit',async e=>{
     e.preventDefault();errorFormulario(form);
-    const b=e.submitter||form.querySelector('button.primario');
+    const b=e.submitter||form.querySelector('button:not([type=button])');
     if(b.disabled)return;
     b.disabled=true;
-    try{await accion(campos(form));form.closest('dialog').close();}
+    const dialogo=form.closest('dialog');
+    const cancelar=form.querySelector('[data-cerrar]');
+    const impedirCancelacion=evento=>evento.preventDefault();
+    if(cancelar)cancelar.disabled=true;
+    dialogo.addEventListener('cancel',impedirCancelacion);
+    try{await accion(campos(form));dialogo.close();}
     catch(error){errorFormulario(form,textoError(error));}
-    finally{b.disabled=false;}
+    finally{
+      dialogo.removeEventListener('cancel',impedirCancelacion);
+      if(cancelar)cancelar.disabled=false;
+      b.disabled=false;
+    }
   });
 }
 
 guardar(actividadForm,async f=>{
-  const registro=nuevaActividad({...f,tipo:modoAlta},persona.uid,serverTimestamp());
+  const registro=nuevaActividad({...f,tipo:modoAlta},miembro,serverTimestamp());
   await set(push(nodo('agenda')),registro);
   aviso('Actividad agregada a la agenda.');
 });
@@ -300,17 +365,34 @@ guardar(reporteForm,async f=>{
 });
 
 guardar(usuariosForm,async f=>{
+  if(rol!=='admin')throw new Error('Solo los administradores pueden gestionar usuarios.');
+  const objetivo=usuarioEditado;
+  const previo=objetivo?usuarioVigente(objetivo):null;
   const nombre=f.nombre.trim(),correo=f.correo.trim().toLowerCase();
-  if(!nombre||!correo||!Object.hasOwn(ROLES,f.rol))throw new Error('Completa los datos de la cuenta.');
-  const secundaria=initializeApp(auth.app.options,'gestionp-alta');
-  try{
-    const alta=getAuth(secundaria);
-    await setPersistence(alta,inMemoryPersistence);
-    const {user}=await createUserWithEmailAndPassword(alta,correo,crypto.randomUUID()+crypto.randomUUID());
-    try{await set(nodo('usuarios/'+user.uid),{nombre,correo,rol:f.rol});}
-    catch(e){await deleteUser(user).catch(()=>{});throw e;}
-  }finally{await deleteApp(secundaria);}
-  aviso('Usuario creado. Puede establecer su contraseña desde la pantalla de acceso.');
+  const rolDestino=f.rol??previo?.rol;
+  if(!nombre||!correo||!Object.hasOwn(ROLES,rolDestino))throw new Error('Completa los datos de la cuenta.');
+  const duplicado=Object.entries(usuarios).some(([id,u])=>id!==objetivo?.id&&u.correo.toLowerCase()===correo);
+  if(duplicado)throw new Error('Ese correo ya tiene acceso a Gestión Municipal.');
+  const guardarAcceso=async user=>{
+    const id=objetivo?.id||user?.uid||push(nodo('usuarios')).key;
+    const cambios={
+      ['usuarios/'+id]:{nombre,correo,rol:rolDestino,revision:(previo?.revision??0)+1},
+      ['correos/'+claveCorreo(correo)]:id
+    };
+    if(previo&&previo.correo.toLowerCase()!==correo)cambios['correos/'+claveCorreo(previo.correo)]=null;
+    await update(nodo(),cambios);
+  };
+  if(previo?.correo===correo)await guardarAcceso();
+  else await provisionarCorreo(correo,guardarAcceso);
+  aviso(previo?'Usuario actualizado.':'Acceso creado. El usuario puede establecer su contraseña desde la pantalla de acceso.');
+});
+
+guardar(eliminarUsuarioForm,async()=>{
+  const u=usuarioVigente(usuarioParaEliminar);
+  const {id}=usuarioParaEliminar;
+  if(id===miembro)throw new Error('No puedes eliminar tu propio acceso.');
+  await update(nodo(),{['usuarios/'+id]:null,['correos/'+claveCorreo(u.correo)]:null});
+  aviso('Acceso eliminado de Gestión Municipal.');
 });
 
 opciones(actividadForm.elements.entidad,Object.keys(MUNICIPIOS).map(n=>[n,n]));
@@ -328,7 +410,8 @@ for(const b of document.querySelectorAll('[data-vista]'))b.onclick=()=>vista(b.d
 for(const b of document.querySelectorAll('[data-cerrar]'))b.onclick=()=>b.closest('dialog').close();
 $('nueva').onclick=()=>abrirAlta('planificada');
 $('adicional').onclick=()=>abrirAlta('adicional');
-$('nuevo-usuario').onclick=()=>{usuariosForm.reset();dialogo('editor-usuario');};
+$('nuevo-usuario').onclick=()=>abrirUsuario();
+$('buscar-usuario').oninput=pintarUsuarios;
 $('exportar').onclick=()=>{
   const url=URL.createObjectURL(new Blob([aCsv(filtradas())],{type:'text/csv;charset=utf-8'}));
   const link=document.createElement('a');link.href=url;link.download='agenda-municipal-'+hoy()+'.csv';link.click();
@@ -369,12 +452,12 @@ $('correo-verificado').onclick=async()=>{
 
 async function iniciar(user){
   const token=++ui;
-  dejarAgenda?.();dejarUsuarios?.();
+  dejarAgenda?.();dejarUsuarios?.();dejarPerfil?.();dejarVinculo?.();
   $('acceso').hidden=!!user;$('cuenta').hidden=!user;$('sistema').hidden=true;$('verificacion').hidden=true;
   $('presentacion').hidden=!!user;
   $('rol-cuenta').hidden=true;
   for(const d of document.querySelectorAll('dialog[open]'))d.close();
-  agenda={};usuarios={};rol=null;cargada=false;persona=user;
+  agenda={};usuarios={};rol=null;miembro=null;cargada=false;persona=user;
   if(!user){aviso();return;}
   aviso('Comprobando el acceso…');$('usuario').textContent=user.email;
   try{
@@ -384,10 +467,22 @@ async function iniciar(user){
       $('verificar-correo').disabled=false;
       $('verificacion').hidden=false;aviso();return;
     }
-    const membresia=await leer('usuarios/'+user.uid).catch(e=>{if(!global)throw e;return null;});
+    const vinculo=user.email?'correos/'+claveCorreo(user.email):null;
+    const relacionado=vinculo?await leer(vinculo).catch(e=>{if(!global)throw e;return null;}):null;
+    if(token!==ui)return;
+    if(!global&&vinculo)dejarVinculo=onValue(nodo(vinculo),s=>{
+      if(token===ui&&s.val()!==relacionado)void iniciar(user);
+    });
+    if(!global&&!relacionado){aviso('Esta cuenta no está habilitada para Gestión Municipal.',true);return;}
+    const id=relacionado||user.uid;
+    const membresia=await leer('usuarios/'+id).catch(e=>{
+      if(!global&&!/permission.denied/i.test(e.code||e.message||''))throw e;
+      return null;
+    });
     if(token!==ui)return;
     rol=global?'admin':membresia?.rol;
     if(!Object.hasOwn(ROLES,rol)){aviso('Esta cuenta no está habilitada para Gestión Municipal.',true);return;}
+    miembro=id;
     $('usuario').textContent=membresia?.nombre||user.email;
     $('rol-cuenta').textContent=ROLES[rol];$('rol-cuenta').hidden=false;
     $('sistema').dataset.rol=rol;
@@ -402,10 +497,16 @@ async function iniciar(user){
     dejarAgenda=onValue(nodo('agenda'),s=>{
       if(token!==ui)return;
       agenda=s.val()||{};cargada=true;pintar();
-      if(abrir&&agenda[abrir]&&puedeEditar(rol,user.uid,agenda[abrir]))void verActividad(abrir,true);
+      if(abrir&&agenda[abrir]&&puedeEditar(rol,miembro,agenda[abrir]))void verActividad(abrir,true);
       abrir=null;
     },()=>{if(token===ui)aviso('No se pudo cargar la agenda.',true);});
     if(rol==='admin')dejarUsuarios=onValue(nodo('usuarios'),s=>{if(token===ui){usuarios=s.val()||{};pintarUsuarios();}});
+    if(!global)dejarPerfil=onValue(nodo('usuarios/'+id),s=>{
+      if(token!==ui)return;
+      const perfil=s.val();
+      if(perfil?.rol!==rol||perfil?.correo!==membresia?.correo){void iniciar(user);return;}
+      $('usuario').textContent=perfil.nombre;
+    },()=>{if(token===ui)void iniciar(user);});
   }catch(e){if(token===ui)aviso(textoError(e),true);}
 }
 onAuthStateChanged(auth,iniciar);
