@@ -8,7 +8,7 @@ const enlaces=[['1x10-sectores.html','Todos los sectores'],['1x10-seguimiento.ht
 const campos=['nombre','comuna','comunidad','centro'];
 enlaces.push(['empleados-sin-1x10.html','Cruce de empleados'],['equipos-sin-1x10.html','Cruce de equipos']);
 const numero=n=>n.toLocaleString('es-VE');
-const iguales=(a,b)=>!!a&&campos.every(k=>a[k]===b[k]);
+const iguales=(a,b)=>!!a&&!!b&&campos.every(k=>a[k]===b[k]);
 const app=getApp(),auth=getAuth(app),db=getDatabase(app);
 let detener=[],temporizador,version=0,enCurso=false,pendiente=false,conectado=false,permiso=false;
 let sistemas=[],listos=new Set(),errores=new Set(),panel,estado,totales,sincronizacion;
@@ -73,9 +73,15 @@ function pintar(){
 async function sincronizar(){
   if(enCurso||!pendiente||!permiso||!conectado||listos.size!==14||errores.size)return;
   enCurso=true;pendiente=false;const revision=version;
+  let dejarDirectorio;
   try{
     const r=consolidarPersonas(sistemas,window.TERRITORIO?.comunidades||{}),esperado=new Map(r.personas.map(p=>[p.id,Object.fromEntries(campos.map(k=>[k,p[k]]))]));
-    const actual=(await get(ref(db,'directorio_1x10'))).val()||{};
+    const directorio=ref(db,'directorio_1x10');
+    // La suscripción mantiene las fichas en la caché durante las transacciones.
+    const inicial=await new Promise((resolver,rechazar)=>{
+      dejarDirectorio=onValue(directorio,resolver,rechazar);
+    });
+    const actual=inicial.val()||{};
     if(revision!==version){pendiente=true;return;}
     let cambios=0,conflictos=0,invalidos=0;
     for(const [id,dato] of esperado){
@@ -86,12 +92,12 @@ async function sincronizar(){
       // Actualizo únicamente la ficha que no cambió desde la lectura; nunca borro personas.
       const res=await runTransaction(ref(db,'directorio_1x10/'+id),actualizado=>{
         if(revision!==version)return;
-        if(JSON.stringify(actualizado??null)!==JSON.stringify(previo)&&!iguales(actualizado,dato))return;
+        if(actualizado!==previo&&!iguales(actualizado,previo)&&!iguales(actualizado,dato))return;
         return dato;
       },{applyLocally:false});
       if(res.committed&&iguales(res.snapshot.val(),dato))cambios++;else conflictos++;
     }
-    const verificado=(await get(ref(db,'directorio_1x10'))).val()||{};
+    const verificado=(await get(directorio)).val()||{};
     const diferentes=[...esperado].filter(([id,dato])=>!iguales(verificado[id],dato)).length;
     const sobrantes=Object.keys(verificado).filter(id=>!esperado.has(id)).length;
     const revisar=invalidos||conflictos||diferentes||sobrantes||revision!==version;
@@ -99,7 +105,7 @@ async function sincronizar(){
     sincronizacion.dataset.estado=revisar?'revisar':'actualizado';
     if(conflictos)pendiente=true;
   }catch(e){sincronizacion.textContent='No se pudo comprobar el directorio público. Se reintentará al recibir cambios o recuperar la conexión.';sincronizacion.dataset.estado='error';console.error('Directorio público 1x10:',e.code||e.message);}
-  finally{enCurso=false;if(pendiente&&conectado)temporizador=setTimeout(sincronizar,3000);}
+  finally{dejarDirectorio?.();enCurso=false;if(pendiente&&conectado)temporizador=setTimeout(sincronizar,3000);}
 }
 onAuthStateChanged(auth,async user=>{
   version++;clearTimeout(temporizador);for(const stop of detener)stop();detener=[];panel?.remove();permiso=false;
