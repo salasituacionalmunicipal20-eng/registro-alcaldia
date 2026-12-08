@@ -4,27 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#102944">
+  <meta name="theme-color" content="#f7f9fa">
   <title>Gestión Municipal · Cristóbal Rojas</title>
-  <link rel="stylesheet" href="/gestionp/estilo.css?v=1">
-  <script type="module" src="/gestionp/app.mjs?v=1"></script>
+  <link rel="stylesheet" href="/gestionp/estilo.css?v=2">
+  <script type="module" src="/gestionp/app.mjs?v=2"></script>
 </head>
 <body>
   <header class="marca">
     <div class="envoltura encabezado">
       <div class="institucion">
-        <img src="/logos/cristobal-rojas.png" alt="" width="54" height="54">
+        <img src="/logos/cristobal-rojas.png" alt="" width="40" height="40">
         <div><strong>Gestión Municipal</strong><span>Alcaldía de Cristóbal Rojas</span></div>
       </div>
       <div class="cuenta" id="cuenta" hidden>
-        <span id="usuario"></span><button class="secundario" id="salir" type="button">Cerrar sesión</button>
+        <div class="identidad"><span id="usuario"></span><span id="rol-cuenta" class="rol-cuenta" hidden></span></div>
+        <button class="secundario" id="salir" type="button">Cerrar sesión</button>
       </div>
     </div>
   </header>
-  <main class="envoltura">
-    <section class="entrada">
-      <h1>Reporte, control y seguimiento de las actividades planificadas, ejecutadas y reportadas del Ejecutivo Municipal del municipio Cristóbal Rojas</h1>
-    </section>
+  <main class="envoltura contenido">
+    <div id="presentacion" class="entrada">
+      <h1>Gestión de actividades</h1>
+      <p>Reporte, control y seguimiento de las actividades planificadas, ejecutadas y reportadas del Ejecutivo Municipal del municipio Cristóbal Rojas.</p>
+    </div>
     <p id="mensaje" class="mensaje" role="status" aria-live="polite">Comprobando el acceso…</p>
     <section id="verificacion" class="panel acceso" aria-labelledby="verificacion-titulo" hidden>
       <h2 id="verificacion-titulo">Verifica tu correo</h2>
@@ -42,40 +44,58 @@
         <div class="acciones"><button class="primario">Ingresar</button><button class="secundario" id="recuperar" type="button">Establecer o recuperar contraseña</button></div>
       </form>
     </section>
-    <section id="sistema" hidden>
+    <div id="sistema" class="espacio" hidden>
       <nav class="navegacion" aria-label="Secciones de Gestión Municipal">
         <button type="button" data-vista="agenda" aria-current="page">Agenda</button>
         <button type="button" data-vista="reportes" id="nav-reportes" hidden>Reportes</button>
         <button type="button" data-vista="usuarios" id="nav-usuarios" hidden>Usuarios</button>
       </nav>
-      <section class="panel" id="vista-agenda" aria-labelledby="agenda-titulo">
-        <div class="barra">
-          <h2 id="agenda-titulo">Agenda de actividades</h2>
-          <div class="acciones">
-            <button type="button" class="secundario" id="exportar" disabled>Descargar agenda</button>
-            <button type="button" class="primario" id="nueva" hidden>Planificar actividad</button>
-            <button type="button" class="secundario" id="adicional" hidden>Actividad adicional</button>
+      <div class="area-trabajo">
+        <section id="vista-agenda" aria-labelledby="agenda-titulo">
+          <header class="barra cabecera-vista">
+            <div><h1 id="agenda-titulo" tabindex="-1">Agenda de actividades</h1><p class="muted">Hora de Venezuela</p></div>
+            <div class="acciones">
+              <button type="button" class="primario" id="nueva" hidden>Planificar actividad</button>
+              <button type="button" class="secundario" id="adicional" hidden>Actividad adicional</button>
+              <button type="button" class="secundario" id="exportar" disabled>Descargar agenda</button>
+            </div>
+          </header>
+          <dl class="indicadores" aria-label="Resumen de la agenda">
+            <div><dt>En agenda</dt><dd id="total-agenda">—</dd></div>
+            <div><dt>Por ejecutar</dt><dd id="total-pendientes">—</dd></div>
+            <div><dt>Ejecutadas</dt><dd id="total-ejecutadas">—</dd></div>
+            <div><dt>Reportadas</dt><dd id="total-reportadas">—</dd></div>
+          </dl>
+          <div class="panel">
+            <div class="filtros" role="group" aria-label="Filtrar agenda">
+              <label>Buscar <input id="buscar" type="search" placeholder="Actividad, responsable o comuna"></label>
+              <label>Desde <input id="desde" type="date"></label>
+              <label>Hasta <input id="hasta" type="date"></label>
+              <label>Estado <select id="filtro"><option value="">Todos</option></select></label>
+            </div>
+            <p id="agenda-resumen" class="resumen" role="status">Cargando agenda…</p>
+            <div id="agenda" class="lista"></div>
+            <div class="vacio" id="vacio-agenda" hidden>
+              <span class="icono-vacio" aria-hidden="true"></span>
+              <p id="texto-vacio-agenda" role="status"></p>
+              <button type="button" class="secundario" id="limpiar-filtros" hidden>Limpiar filtros</button>
+            </div>
           </div>
-        </div>
-        <div class="filtros">
-          <label>Buscar <input id="buscar" type="search" placeholder="Actividad, responsable o comuna"></label>
-          <label>Desde <input id="desde" type="date"></label>
-          <label>Hasta <input id="hasta" type="date"></label>
-          <label>Estado <select id="filtro"><option value="">Todos</option></select></label>
-        </div>
-        <p id="agenda-resumen" class="muted" aria-live="polite">Cargando agenda…</p>
-        <div id="agenda" class="lista"></div>
-      </section>
-      <section id="vista-reportes" class="panel" aria-labelledby="reportes-titulo" hidden>
-        <h2 id="reportes-titulo">Reportes de actividades</h2>
-        <p id="reportes-resumen" class="muted"></p>
-        <div id="reportes" class="lista"></div>
-      </section>
-      <section id="vista-usuarios" class="panel" aria-labelledby="usuarios-titulo" hidden>
-        <div class="barra"><h2 id="usuarios-titulo">Usuarios</h2><button type="button" class="primario" id="nuevo-usuario">Crear usuario</button></div>
-        <div id="usuarios" class="lista"></div>
-      </section>
-    </section>
+        </section>
+        <section id="vista-reportes" aria-labelledby="reportes-titulo" hidden>
+          <header class="barra cabecera-vista"><h1 id="reportes-titulo" tabindex="-1">Reportes de actividades</h1></header>
+          <div class="panel">
+            <p id="reportes-resumen" class="resumen"></p>
+            <div id="reportes" class="lista"></div>
+            <div class="vacio" id="vacio-reportes" hidden><span class="icono-vacio" aria-hidden="true"></span><p>Aún no hay reportes para consultar</p></div>
+          </div>
+        </section>
+        <section id="vista-usuarios" aria-labelledby="usuarios-titulo" hidden>
+          <header class="barra cabecera-vista"><h1 id="usuarios-titulo" tabindex="-1">Usuarios</h1><button type="button" class="primario" id="nuevo-usuario">Crear usuario</button></header>
+          <div class="panel"><div id="usuarios" class="lista"></div></div>
+        </section>
+      </div>
+    </div>
   </main>
   <dialog id="editor" aria-labelledby="editor-titulo">
     <form id="form-actividad">
