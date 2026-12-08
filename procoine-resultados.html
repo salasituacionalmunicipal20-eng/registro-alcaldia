@@ -25,6 +25,7 @@
         .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; align-items: end; }
         .filtros .full { grid-column: 1 / -1; }
         .enlaces-compartir { flex: 1; min-width: min(240px, 100%); overflow-wrap: anywhere; }
+        #shortTxt { margin-bottom: 10px; color: #a91e5f; font-size: clamp(1rem, 5vw, 22px); font-weight: 800; }
         .enlace-completo { margin: 8px 0 0; color: #475569; font-size: 12px; }
         .stats-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
         .stat { display: inline-block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 16px; }
@@ -109,7 +110,7 @@
                     <img id="qr" width="150" height="150" style="border:1px solid #e2e8f0;border-radius:8px;" alt="QR" />
                     <div class="enlaces-compartir">
                         <p style="color:#475569;font-size:14px;margin-bottom:8px;">Comparte este enlace o el QR para que representantes inscriban a sus estudiantes en PROCOINE:</p>
-                        <div style="font-size:22px;font-weight:800;color:#db2777;margin-bottom:10px;" id="shortTxt">—</div>
+                        <div id="shortTxt">—</div>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             <button id="btnCopiar" class="btn-exp" style="background:#0a2351;">📋 Copiar enlace</button>
                             <a id="btnWa" class="btn-exp" style="background:#16a34a;text-decoration:none;display:inline-block;" target="_blank" rel="noopener">💬 WhatsApp</a>

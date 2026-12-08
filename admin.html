@@ -35,6 +35,19 @@
             left: 0; 
             z-index: 1000; 
         }
+
+        @media (max-width: 600px) {
+            body { padding-top: 0; }
+            .cintillo-gob {
+                position: static;
+                box-sizing: border-box;
+                padding: 6px 12px;
+                line-height: 1.4;
+                letter-spacing: .05em;
+                overflow-wrap: anywhere;
+                text-wrap: balance;
+            }
+        }
         
         .container { 
             background-color: #fff; 
