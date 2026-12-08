@@ -1,44 +1,38 @@
 @media screen {
     .sala-vista {
-        --sala-base: #18274a;
-        --sala-fondo-cabecera: #392862;
-        --sala-acento: #986dd1;
-        --sala-borde: #d9e0ee;
+        --sala-base: #263d4b;
+        --sala-acento: #7fa5a0;
+        --sala-borde: #d7e1dd;
+        --sala-foco: #357d71;
     }
 
     .sala-vista[data-sala="comunidad"] {
-        --sala-base: #14393c;
-        --sala-fondo-cabecera: #215958;
-        --sala-acento: #53a991;
+        --sala-acento: #8ebaa7;
     }
 
     .sala-vista[data-sala="jornada"] {
-        --sala-base: #47203e;
-        --sala-fondo-cabecera: #762c56;
-        --sala-acento: #de8d98;
+        --sala-acento: #cfb89a;
     }
 
     .sala-vista[data-sala="tecnico"] {
-        --sala-base: #202c3b;
-        --sala-fondo-cabecera: #334760;
-        --sala-acento: #7c9ac0;
+        --sala-acento: #91adbf;
     }
 
     .sala-vista .sala-cabecera-panel {
         box-sizing: border-box;
         max-inline-size: 100%;
-        border-radius: 12px;
-        border-block-start: 4px solid var(--sala-acento);
-        background: linear-gradient(125deg, var(--sala-base), var(--sala-fondo-cabecera));
+        border-radius: 16px;
+        border-block-start: 3px solid var(--sala-acento);
+        background: var(--sala-base);
         color: #fff;
-        box-shadow: 0 5px 14px #19244920;
+        box-shadow: 0 1px 2px #263d4b07, 0 8px 22px #263d4b0b;
     }
 
     .sala-vista .sala-cabecera-panel.sala-cabecera-clara {
         border-inline: 1px solid var(--sala-borde);
         border-block-end: 1px solid var(--sala-borde);
-        background: linear-gradient(145deg, #f0edf9, #fff 72%);
-        color: #222442;
+        background: #edf2ef;
+        color: #253843;
     }
 
     .sala-vista .sala-titulo-panel {
@@ -61,11 +55,6 @@
         min-inline-size: 0;
     }
 
-    .sala-vista .sala-cabecera-panel.sala-cabecera-clara {
-        background: linear-gradient(145deg, #fff2e8, #fff 76%);
-        border-block-start-color: #b7542b;
-    }
-
     .sala-vista .sala-tabla-desplazable {
         box-sizing: border-box;
         inline-size: 100%;
@@ -74,7 +63,7 @@
     }
 
     .sala-vista .sala-enlace-completo {
-        color: #52627a;
+        color: #4b616b;
         font-size: .8125rem;
         margin-block-start: 8px;
         overflow-wrap: anywhere;
@@ -100,12 +89,12 @@
     }
 
     .sala-vista :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-        outline: 3px solid #854db9;
+        outline: 2px solid var(--sala-foco);
         outline-offset: 3px;
     }
 
     .sala-vista .sala-cabecera-panel:not(.sala-cabecera-clara) :focus-visible {
-        outline-color: #ffdf95;
+        outline-color: #b5e0d1;
     }
 }
 

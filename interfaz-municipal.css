@@ -1,12 +1,16 @@
 @media screen {
   [data-panel-municipal] {
-    --municipal-lienzo: #f8f7f5;
+    --municipal-lienzo: #f3f6f4;
     --municipal-papel: #fff;
-    --municipal-borde: #e7e1dc;
-    --municipal-tinta: #242121;
-    --municipal-acento: #a8401b;
-    --municipal-suave: #fff0e7;
-    --municipal-sombra: 0 2px 8px #33281a07, 0 9px 22px #33281a06;
+    --municipal-riel: #edf2ef;
+    --municipal-borde: #d7e1dd;
+    --municipal-tinta: #253843;
+    --municipal-marino: #263d4b;
+    --municipal-acento: #29645c;
+    --municipal-acento-hover: #204e48;
+    --municipal-suave: #e1eee9;
+    --municipal-foco: #357d71;
+    --municipal-sombra: 0 1px 2px #263d4b07, 0 8px 22px #263d4b0b;
   }
 
   [data-panel-municipal="gestion"],
@@ -16,10 +20,13 @@
   }
 
   [data-panel-municipal="gestion"] {
+    --tinta: var(--municipal-tinta);
+    --marino: var(--municipal-marino);
+    --papel: var(--municipal-papel);
     --fondo: var(--municipal-lienzo);
     --borde: var(--municipal-borde);
     --verde: var(--municipal-acento);
-    --verde-oscuro: #813114;
+    --verde-oscuro: var(--municipal-acento-hover);
     --verde-suave: var(--municipal-suave);
     --radio: 16px;
   }
@@ -38,15 +45,15 @@
   [data-panel-municipal="gestion"] .cuenta #salir:hover { background: var(--municipal-lienzo); }
   [data-panel-municipal="gestion"] :focus-visible { outline-color: var(--municipal-acento); }
   [data-panel-municipal="gestion"] .navegacion [aria-current] {
-    color: #fff;
-    background: var(--marino);
-    border-radius: 999px;
+    color: var(--municipal-acento-hover);
+    background: var(--municipal-suave);
+    border-radius: 12px;
     box-shadow: none;
   }
   [data-panel-municipal="gestion"] .indicadores > :first-child {
-    background: linear-gradient(120deg,#fff1e8,#fff8f2);
+    background: var(--municipal-suave);
   }
-  [data-panel-municipal="gestion"] .indicadores > :first-child :is(dt,dd) { color: #7b3219; }
+  [data-panel-municipal="gestion"] .indicadores > :first-child :is(dt,dd) { color: var(--municipal-acento-hover); }
   [data-panel-municipal="gestion"] .panel { box-shadow: var(--municipal-sombra); }
   [data-panel-municipal="gestion"] .etiqueta:is([data-estado="ejecutada"],[data-estado="reportada"]) {
     background: #e7f4ef;
@@ -56,28 +63,40 @@
     background: var(--municipal-papel);
     border-color: var(--municipal-borde);
     border-radius: 16px;
+    color: var(--municipal-tinta);
     box-shadow: var(--municipal-sombra);
   }
   :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .dashboard-grid > .card:not(.card-carnaval,.card-respaldo):hover {
-    border-color: #b85c34;
-    box-shadow: 0 8px 22px #572c1615;
+    border-color: var(--municipal-foco);
+    box-shadow: 0 8px 22px #263d4b19;
   }
   :is([data-panel-municipal="sala"],[data-panel-municipal="protcivil"]) .gob-header {
+    background: var(--municipal-marino);
+    color: #fff;
     border-radius: 16px;
     box-shadow: var(--municipal-sombra);
   }
 
   html:not([data-theme="dark"]) [data-panel-municipal="civil"] {
+    --navy: var(--municipal-marino);
+    --navy2: #365463;
+    --blue: var(--municipal-acento);
+    --ink: var(--municipal-tinta);
     --bg: var(--municipal-lienzo);
     --line: var(--municipal-borde);
     --r: 16px;
   }
   html:not([data-theme="dark"]) [data-panel-municipal="civil"] .stats > .stat:first-child {
     background: var(--municipal-suave);
-    border-color: #edcdbd;
+    border-color: var(--municipal-borde);
   }
   html:not([data-theme="dark"]) [data-panel-municipal="civil"] .stats > .stat:first-child :is(b,span) {
-    color: #7b3219;
+    color: var(--municipal-acento-hover);
+  }
+
+  :is([data-panel-municipal="gestion"], [data-panel-municipal="sala"], [data-panel-municipal="protcivil"], [data-panel-municipal="civil"]) :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--municipal-foco);
+    outline-offset: 2px;
   }
 
   :root[data-theme="light"] [data-panel-municipal="salud"] {
