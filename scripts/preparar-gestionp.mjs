@@ -1,0 +1,22 @@
+import {copyFile,mkdir,mkdtemp,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {dirname,join} from 'node:path';
+
+const raiz=new URL('../',import.meta.url);
+const destino=await mkdtemp(join(tmpdir(),'gestionp-pages-'));
+const archivos=[
+  ['gestionp/index.html','index.html'],['gestionp/app.mjs','gestionp/app.mjs'],
+  ['gestionp/datos.mjs','gestionp/datos.mjs'],['gestionp/estilo.css','gestionp/estilo.css'],
+  ['formularios-firebase.js','formularios-firebase.js'],['reinado-carnaval-foto.mjs','reinado-carnaval-foto.mjs'],
+  ['reinado-carnaval-datos.mjs','reinado-carnaval-datos.mjs'],['logos/cristobal-rojas.png','logos/cristobal-rojas.png']
+];
+for(const [fuente,relativo] of archivos) {
+  const salida=join(destino,relativo);
+  await mkdir(dirname(salida),{recursive:true});
+  await copyFile(new URL(fuente,raiz),salida);
+}
+await writeFile(join(destino,'_headers'),[
+  '/*','  X-Robots-Tag: noindex, nofollow','  X-Frame-Options: DENY',
+  '  X-Content-Type-Options: nosniff','  Referrer-Policy: same-origin',''
+].join('\n'));
+console.log(destino);

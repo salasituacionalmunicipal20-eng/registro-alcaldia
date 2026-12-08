@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#102944">
+  <title>Gestión Municipal · Cristóbal Rojas</title>
+  <link rel="stylesheet" href="/gestionp/estilo.css?v=1">
+  <script type="module" src="/gestionp/app.mjs?v=1"></script>
+</head>
+<body>
+  <header class="marca">
+    <div class="envoltura encabezado">
+      <div class="institucion">
+        <img src="/logos/cristobal-rojas.png" alt="" width="54" height="54">
+        <div><strong>Gestión Municipal</strong><span>Alcaldía de Cristóbal Rojas</span></div>
+      </div>
+      <div class="cuenta" id="cuenta" hidden>
+        <span id="usuario"></span><button class="secundario" id="salir" type="button">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+  <main class="envoltura">
+    <section class="entrada">
+      <h1>Reporte, control y seguimiento de las actividades planificadas, ejecutadas y reportadas del Ejecutivo Municipal del municipio Cristóbal Rojas</h1>
+    </section>
+    <p id="mensaje" class="mensaje" role="status" aria-live="polite">Comprobando el acceso…</p>
+    <section id="verificacion" class="panel acceso" aria-labelledby="verificacion-titulo" hidden>
+      <h2 id="verificacion-titulo">Verifica tu correo</h2>
+      <p>Confirma el correo de tu cuenta antes de acceder a la agenda municipal.</p>
+      <div class="acciones">
+        <button type="button" class="primario" id="verificar-correo">Enviar enlace de verificación</button>
+        <button type="button" class="secundario" id="correo-verificado">Ya verifiqué mi correo</button>
+      </div>
+    </section>
+    <section id="acceso" class="panel acceso" aria-labelledby="acceso-titulo" hidden>
+      <h2 id="acceso-titulo">Iniciar sesión</h2>
+      <form id="login" class="pila">
+        <label>Correo <input type="email" name="correo" autocomplete="username" required></label>
+        <label>Contraseña <input type="password" name="clave" autocomplete="current-password" required></label>
+        <div class="acciones"><button class="primario">Ingresar</button><button class="secundario" id="recuperar" type="button">Establecer o recuperar contraseña</button></div>
+      </form>
+    </section>
+    <section id="sistema" hidden>
+      <nav class="navegacion" aria-label="Secciones de Gestión Municipal">
+        <button type="button" data-vista="agenda" aria-current="page">Agenda</button>
+        <button type="button" data-vista="reportes" id="nav-reportes" hidden>Reportes</button>
+        <button type="button" data-vista="usuarios" id="nav-usuarios" hidden>Usuarios</button>
+      </nav>
+      <section class="panel" id="vista-agenda" aria-labelledby="agenda-titulo">
+        <div class="barra">
+          <h2 id="agenda-titulo">Agenda de actividades</h2>
+          <div class="acciones">
+            <button type="button" class="secundario" id="exportar" disabled>Descargar agenda</button>
+            <button type="button" class="primario" id="nueva" hidden>Planificar actividad</button>
+            <button type="button" class="secundario" id="adicional" hidden>Actividad adicional</button>
+          </div>
+        </div>
+        <div class="filtros">
+          <label>Buscar <input id="buscar" type="search" placeholder="Actividad, responsable o comuna"></label>
+          <label>Desde <input id="desde" type="date"></label>
+          <label>Hasta <input id="hasta" type="date"></label>
+          <label>Estado <select id="filtro"><option value="">Todos</option></select></label>
+        </div>
+        <p id="agenda-resumen" class="muted" aria-live="polite">Cargando agenda…</p>
+        <div id="agenda" class="lista"></div>
+      </section>
+      <section id="vista-reportes" class="panel" aria-labelledby="reportes-titulo" hidden>
+        <h2 id="reportes-titulo">Reportes de actividades</h2>
+        <p id="reportes-resumen" class="muted"></p>
+        <div id="reportes" class="lista"></div>
+      </section>
+      <section id="vista-usuarios" class="panel" aria-labelledby="usuarios-titulo" hidden>
+        <div class="barra"><h2 id="usuarios-titulo">Usuarios</h2><button type="button" class="primario" id="nuevo-usuario">Crear usuario</button></div>
+        <div id="usuarios" class="lista"></div>
+      </section>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-titulo">
+    <form id="form-actividad">
+      <h2 id="editor-titulo">Planificar actividad</h2>
+      <p class="muted">La fecha y la hora de carga se registran automáticamente en hora de Venezuela.</p>
+      <div class="campos">
+        <label>Fecha de actividad <input type="date" name="fecha" required></label>
+        <label>Hora de actividad <input type="time" name="hora" required></label>
+        <label>Estado o Distrito <select name="entidad" required></select></label>
+        <label>Municipio <select name="municipio" required></select></label>
+        <label class="ancho">Comuna o dependencia <input name="dependencia" maxlength="160" required></label>
+        <label class="ancho">Nombre de la actividad <input name="actividad" maxlength="180" required></label>
+        <label>Secretaría responsable <input name="secretaria" maxlength="160" required></label>
+        <label>Dirección o coordinación <input name="unidad" maxlength="160" required></label>
+        <label class="ancho">Requerimientos <textarea name="requerimientos" rows="3" maxlength="1500" placeholder="Indica «Ninguno» si corresponde" required></textarea></label>
+      </div>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Guardar en agenda</button></div>
+    </form>
+  </dialog>
+  <dialog id="estado" aria-labelledby="estado-titulo">
+    <form id="form-estado">
+      <h2 id="estado-titulo">Actualizar ejecución</h2>
+      <p id="nombre-estado" class="muted"></p>
+      <div class="campos">
+        <label class="ancho">Estado <select name="estado" required>
+          <option value="">Selecciona un estado</option><option value="reprogramada">Reprogramar</option><option value="suspendida">Suspender</option>
+          <option value="ejecutada">Ejecutada</option><option value="no_ejecutada">No ejecutada</option>
+        </select></label>
+        <label class="fecha-estado" hidden>Nueva fecha <input type="date" name="fecha"></label>
+        <label class="fecha-estado" hidden>Nueva hora <input type="time" name="hora"></label>
+      </div>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Guardar estado</button></div>
+    </form>
+  </dialog>
+  <dialog id="reporte" aria-labelledby="reporte-titulo">
+    <form id="form-reporte">
+      <h2 id="reporte-titulo">Cargar reporte</h2>
+      <dl id="agenda-precargada" class="ficha"></dl>
+      <div class="campos">
+        <label>Participación total <input name="participantes" type="number" inputmode="numeric" min="0" max="1000000" required></label>
+        <label>Cantidad de acuerdos o acciones <input name="cantidad" type="number" inputmode="numeric" min="0" max="50" required></label>
+        <label class="ancho">Acuerdos o acciones <textarea name="acuerdos" rows="4" maxlength="4500" placeholder="Escribe un acuerdo o acción por línea"></textarea></label>
+      </div>
+      <fieldset><legend>Cuatro fotos obligatorias</legend><div id="fotos-entrada" class="campos"></div></fieldset>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario" id="guardar-reporte">Guardar reporte</button></div>
+    </form>
+  </dialog>
+  <dialog id="ver" aria-labelledby="ver-titulo">
+    <div>
+      <h2 id="ver-titulo">Actividad</h2>
+      <dl id="ver-datos" class="ficha"></dl>
+      <div id="ver-fotos" class="galeria"></div>
+      <p id="ver-estado" class="muted" role="status"></p>
+      <div class="acciones pie"><a id="enviar-correo" class="primario enlace" hidden>Preparar correo del reporte</a><button type="button" class="secundario" data-cerrar>Cerrar</button></div>
+    </div>
+  </dialog>
+  <dialog id="editor-usuario" aria-labelledby="usuario-titulo">
+    <form id="form-usuario">
+      <h2 id="usuario-titulo">Crear usuario</h2>
+      <div class="campos">
+        <label class="ancho">Nombre y apellido <input name="nombre" maxlength="120" required></label>
+        <label class="ancho">Correo <input type="email" name="correo" maxlength="180" required></label>
+        <label class="ancho">Rol <select name="rol" required><option value="consulta">Solo agenda</option><option value="secretario">Secretaría</option><option value="admin">Administrador</option></select></label>
+      </div>
+      <p class="muted">El usuario puede establecer su contraseña desde la pantalla de acceso.</p>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar>Cancelar</button><button class="primario">Crear usuario</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

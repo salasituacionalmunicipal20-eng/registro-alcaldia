@@ -1,0 +1,386 @@
+import {auth,db,ref,get,set,update,push,onValue,serverTimestamp,administrador} from '../formularios-firebase.js';
+import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail,
+  createUserWithEmailAndPassword,deleteUser,inMemoryPersistence,setPersistence,sendEmailVerification} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {prepararFoto} from '../reinado-carnaval-foto.mjs';
+import {urlFoto} from '../reinado-carnaval-datos.mjs';
+import {NODO,MUNICIPIOS,ESTADOS,ROLES,horaCarga,hoy,responsable,estado,puedeEditar,nuevaActividad,
+  cambiarEstado,nuevoReporte,aCsv,correoReporte} from './datos.mjs';
+
+const $ = id=>document.getElementById(id);
+const nodo = ruta=>ref(db,NODO+(ruta?'/'+ruta:''));
+const leer = async ruta=>(await get(nodo(ruta))).val();
+const campos = f=>Object.fromEntries(new FormData(f));
+const actividadForm = $('form-actividad');
+const reporteForm = $('form-reporte');
+const estadoForm = $('form-estado');
+const usuariosForm = $('form-usuario');
+const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,t])=>new Option(t,v)));
+const normalizar = t=>String(t).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
+let persona, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, ui=0, detalle=0, cargada=false, seleccion;
+const fotos = Array(4).fill(null);
+const trabajos = new Set();
+let modoAlta = 'planificada';
+
+function aviso(t='',error=false) {
+  $('mensaje').hidden=!t;
+  $('mensaje').textContent=t;
+  $('mensaje').dataset.error=String(error);
+}
+
+function errorFormulario(form,t='') {
+  const bloque=form.querySelector('.error');
+  bloque.hidden=!t;
+  bloque.textContent=t;
+}
+
+function textoError(e) {
+  if(e.code==='auth/email-already-in-use') return 'Ese correo ya tiene una cuenta. Usa la cuenta existente o solicita su vinculación.';
+  if(e.code==='auth/too-many-requests') return 'Se alcanzó el límite de intentos. Espera y vuelve a probar.';
+  if(e.code?.startsWith('auth/')) return 'No se pudo completar el acceso. Revisa el correo y la contraseña.';
+  if(/permission.denied/i.test(e.code||'')) return 'La operación no está disponible para tu rol o la actividad cambió. Actualiza y vuelve a probar.';
+  return e.message || 'No se pudo completar la operación.';
+}
+
+function dialogo(id) {
+  const d=$(id);
+  d.querySelector('form .error')?.setAttribute('hidden','');
+  if(!d.open)d.showModal();
+  d.scrollTop=0;
+}
+
+function vista(nombre) {
+  if(nombre==='usuarios'&&rol!=='admin'||nombre==='reportes'&&rol==='consulta') return;
+  for(const b of document.querySelectorAll('[data-vista]')){
+    const activa=b.dataset.vista===nombre;
+    $('vista-'+b.dataset.vista).hidden=!activa;
+    if(activa)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  }
+}
+
+function boton(t,accion) {
+  const b=document.createElement('button');
+  b.type='button';b.className='secundario';b.textContent=t;b.addEventListener('click',accion);
+  return b;
+}
+
+function par(dl,t,v) {
+  const dt=document.createElement('dt'), dd=document.createElement('dd');
+  dt.textContent=t;dd.textContent=v;
+  dl.append(dt,dd);
+}
+
+function ficha(dl,a) {
+  dl.replaceChildren();
+  for(const [t,v] of [
+    ['Actividad',a.actividad],['Fecha y hora',a.fecha+' · '+a.hora],
+    ['Fecha y hora de carga',horaCarga(a.creado_en)],['Municipio',a.municipio+', '+a.entidad],
+    ['Comuna o dependencia',a.dependencia],['Responsables',responsable(a)],['Requerimientos',a.requerimientos],
+    ['Tipo',a.tipo==='adicional'?'Adicional':'Planificada'],['Ejecución',estado(a)]
+  ]) par(dl,t,v);
+}
+
+function ordenadas() {
+  return Object.entries(agenda).map(([id,a])=>({...a,id})).sort((a,b)=>
+    (a.fecha+a.hora).localeCompare(b.fecha+b.hora)||a.actividad.localeCompare(b.actividad,'es'));
+}
+
+function filtradas() {
+  const desde=$('desde').value,hasta=$('hasta').value,filtro=$('filtro').value,q=normalizar($('buscar').value.trim());
+  return ordenadas().filter(a=>(!desde||a.fecha>=desde)&&(!hasta||a.fecha<=hasta)&&
+    (!filtro||(a.reportado?'reportada':a.estado)===filtro)&&
+    (!q||normalizar([a.actividad,a.dependencia,a.municipio,responsable(a)].join(' ')).includes(q)));
+}
+
+function tarjeta(a) {
+  const articulo=document.createElement('article');
+  articulo.className='actividad';
+  const horario=document.createElement('div'), tiempo=document.createElement('time'), marca=document.createElement('span');
+  tiempo.dateTime=a.fecha+'T'+a.hora;
+  tiempo.textContent=a.fecha+' · '+a.hora;
+  marca.className='etiqueta';marca.dataset.estado=a.reportado?'reportada':a.estado;marca.textContent=estado(a);
+  horario.append(tiempo,document.createElement('br'),marca);
+  const info=document.createElement('div'), nombre=document.createElement('h3'), detalle=document.createElement('p');
+  nombre.textContent=a.actividad;
+  detalle.textContent=[a.municipio,responsable(a),a.tipo==='adicional'?'Actividad adicional':''].filter(Boolean).join(' · ');
+  info.append(nombre,detalle);
+  const acciones=document.createElement('div');
+  acciones.className='acciones';
+  acciones.append(boton('Ver actividad',()=>verActividad(a.id)));
+  if(puedeEditar(rol,persona?.uid,a)) {
+    if(a.reportado) acciones.append(boton('Ver reporte',()=>verActividad(a.id,true)));
+    else {
+      acciones.append(boton('Actualizar estado',()=>abrirEstado(a)));
+      if(!['suspendida','no_ejecutada'].includes(a.estado))
+        acciones.append(boton('Cargar reporte',()=>abrirReporte(a)));
+    }
+  }
+  articulo.append(horario,info,acciones);
+  return articulo;
+}
+
+function pintar() {
+  if(!cargada||!persona)return;
+  const visibles=filtradas();
+  $('agenda').replaceChildren(...visibles.map(tarjeta));
+  $('agenda-resumen').textContent=visibles.length
+    ? new Intl.NumberFormat('es-VE').format(visibles.length)+' actividades · Hora de Venezuela'
+    : 'No hay actividades para los filtros seleccionados.';
+  $('exportar').disabled=!visibles.length;
+  const reportes=ordenadas().filter(a=>a.reportado&&puedeEditar(rol,persona.uid,a));
+  $('reportes-resumen').textContent=reportes.length?reportes.length+' reportes disponibles':'Aún no hay reportes para consultar.';
+  $('reportes').replaceChildren(...reportes.map(tarjeta));
+}
+
+function pintarUsuarios() {
+  const lista=Object.entries(usuarios).sort(([,a],[,b])=>a.nombre.localeCompare(b.nombre,'es'));
+  $('usuarios').replaceChildren(...lista.map(([id,u])=>{
+    const fila=document.createElement('article'), info=document.createElement('div'), nombre=document.createElement('h3'), correo=document.createElement('p');
+    fila.className='actividad';nombre.textContent=u.nombre;correo.textContent=u.correo;
+    info.append(nombre,correo);
+    const etiqueta=document.createElement('label'), select=document.createElement('select');
+    etiqueta.append('Rol',select);
+    opciones(select,Object.entries(ROLES));select.value=u.rol;
+    select.disabled=id===persona.uid;
+    const guardar=boton('Guardar rol',async()=>{
+      guardar.disabled=true;
+      try{await set(nodo('usuarios/'+id),{...u,rol:select.value});aviso('Rol actualizado.');}
+      catch(e){aviso(textoError(e),true);guardar.disabled=false;}
+    });
+    guardar.disabled=true;select.onchange=()=>{guardar.disabled=select.value===u.rol;};
+    fila.append(info,etiqueta,guardar);
+    return fila;
+  }));
+}
+
+async function verActividad(id,conReporte=false) {
+  const a=agenda[id];
+  if(!a)return;
+  const token=++detalle;
+  $('ver-titulo').textContent=conReporte?'Reporte de actividad':'Actividad';
+  ficha($('ver-datos'),a);
+  $('ver-fotos').replaceChildren();
+  $('enviar-correo').hidden=true;
+  $('ver-estado').textContent=conReporte?'Cargando reporte y evidencias…':'';
+  dialogo('ver');
+  if(!conReporte)return;
+  try{
+    const [r,imagenes]=await Promise.all([leer('reportes/'+id),leer('fotos/'+id)]);
+    if(token!==detalle||!$('ver').open)return;
+    if(!r||!imagenes)throw new Error('El reporte no está disponible.');
+    for(const [t,v] of [['Participación total',r.participantes],['Cantidad de acuerdos o acciones',r.cantidad],
+      ['Acuerdos o acciones',r.acuerdos||'Ninguno'],['Reporte cargado',horaCarga(r.creado_en)]]) par($('ver-datos'),t,v);
+    $('ver-fotos').append(...Object.values(imagenes).map((datos,i)=>{
+      const img=document.createElement('img');
+      img.alt='Foto de la actividad '+(i+1);img.src=urlFoto(datos);
+      return img;
+    }));
+    const destino=new URL('/',location.origin);
+    destino.searchParams.set('reporte',id);
+    $('enviar-correo').href=correoReporte(a,r,destino.href);
+    $('enviar-correo').hidden=false;
+    $('ver-estado').textContent='';
+  }catch(e){if(token===detalle)$('ver-estado').textContent=textoError(e);}
+}
+
+function municipio(valor) {
+  const sel=actividadForm.elements.municipio;
+  opciones(sel,(MUNICIPIOS[actividadForm.elements.entidad.value]||[]).map(m=>[m,m]));
+  if(valor)sel.value=valor;
+}
+
+function abrirAlta(tipo) {
+  modoAlta=tipo;actividadForm.reset();
+  actividadForm.elements.fecha.value=hoy();
+  actividadForm.elements.entidad.value='Miranda';municipio('Cristóbal Rojas');
+  $('editor-titulo').textContent=tipo==='adicional'?'Cargar actividad adicional':'Planificar actividad';
+  dialogo('editor');
+}
+
+function abrirEstado(a) {
+  seleccion=a;estadoForm.reset();
+  $('nombre-estado').textContent=a.actividad;
+  estadoForm.elements.fecha.value=a.fecha;estadoForm.elements.hora.value=a.hora;
+  actualizarFechas();dialogo('estado');
+}
+
+function actualizarFechas() {
+  const visible=estadoForm.elements.estado.value==='reprogramada';
+  for(const l of estadoForm.querySelectorAll('.fecha-estado'))l.hidden=!visible;
+  for(const k of ['fecha','hora'])estadoForm.elements[k].required=visible;
+}
+
+function abrirReporte(a) {
+  seleccion=a;reporteForm.reset();fotos.fill(null);trabajos.clear();
+  for(const img of $('fotos-entrada').querySelectorAll('img')){img.hidden=true;img.removeAttribute('src');}
+  for(const p of $('fotos-entrada').querySelectorAll('.estado-foto'))p.textContent='';
+  $('guardar-reporte').disabled=false;
+  ficha($('agenda-precargada'),a);dialogo('reporte');
+}
+
+async function prepararEntrada(i,input,img,indicador) {
+  const archivo=input.files[0];
+  fotos[i]=null;img.hidden=true;img.removeAttribute('src');indicador.textContent='';
+  if(!archivo)return;
+  const tarea={i};
+  trabajos.add(tarea);$('guardar-reporte').disabled=true;
+  indicador.textContent='Preparando foto…';
+  try{
+    const foto=await prepararFoto(archivo);
+    if(input.files[0]!==archivo)return;
+    fotos[i]=foto;img.src=foto.url;img.hidden=false;indicador.textContent='Foto lista.';
+  }catch(e){
+    if(input.files[0]===archivo){indicador.textContent=textoError(e);input.value='';}
+  }finally{
+    trabajos.delete(tarea);
+    $('guardar-reporte').disabled=!!trabajos.size;
+  }
+}
+
+for(let i=0;i<4;i++){
+  const etiqueta=document.createElement('label'), input=document.createElement('input'), img=document.createElement('img'), indicador=document.createElement('span');
+  input.type='file';input.accept='image/*';input.required=true;input.setAttribute('aria-describedby','estado-foto-'+i);
+  img.hidden=true;img.alt='Vista previa de la foto '+(i+1);img.className='vista-foto';
+  indicador.id='estado-foto-'+i;indicador.className='estado-foto';indicador.setAttribute('role','status');
+  etiqueta.append('Foto '+(i+1),input,img,indicador);$('fotos-entrada').append(etiqueta);
+  input.onchange=()=>prepararEntrada(i,input,img,indicador);
+}
+
+function guardar(form,accion) {
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();errorFormulario(form);
+    const b=e.submitter||form.querySelector('button.primario');
+    if(b.disabled)return;
+    b.disabled=true;
+    try{await accion(campos(form));form.closest('dialog').close();}
+    catch(error){errorFormulario(form,textoError(error));}
+    finally{b.disabled=false;}
+  });
+}
+
+guardar(actividadForm,async f=>{
+  const registro=nuevaActividad({...f,tipo:modoAlta},persona.uid,serverTimestamp());
+  await set(push(nodo('agenda')),registro);
+  aviso('Actividad agregada a la agenda.');
+});
+
+function vigente() {
+  const {id,...a}=seleccion;
+  if(agenda[id]?.revision!==a.revision)throw new Error('La actividad cambió. Cierra este formulario y vuelve a abrirlo.');
+  return {id,a};
+}
+
+guardar(estadoForm,async f=>{
+  const {id,a}=vigente();
+  await set(nodo('agenda/'+id),cambiarEstado(a,f,serverTimestamp()));
+  aviso('Estado actualizado.');
+});
+
+guardar(reporteForm,async f=>{
+  const {id,a}=vigente();
+  const marca=serverTimestamp();
+  const reporte=nuevoReporte(f,fotos,persona.uid,marca);
+  await update(nodo(),{
+    ['agenda/'+id]:{...a,estado:'ejecutada',reportado:true,actualizado_en:marca,revision:a.revision+1},
+    ['reportes/'+id]:reporte,['fotos/'+id]:Object.fromEntries(fotos.map((f,i)=>[i,f.datos]))
+  });
+  aviso('Reporte guardado con cuatro fotos.');
+  void verActividad(id,true);
+});
+
+guardar(usuariosForm,async f=>{
+  const nombre=f.nombre.trim(),correo=f.correo.trim().toLowerCase();
+  if(!nombre||!correo||!Object.hasOwn(ROLES,f.rol))throw new Error('Completa los datos de la cuenta.');
+  const secundaria=initializeApp(auth.app.options,'gestionp-alta');
+  try{
+    const alta=getAuth(secundaria);
+    await setPersistence(alta,inMemoryPersistence);
+    const {user}=await createUserWithEmailAndPassword(alta,correo,crypto.randomUUID()+crypto.randomUUID());
+    try{await set(nodo('usuarios/'+user.uid),{nombre,correo,rol:f.rol});}
+    catch(e){await deleteUser(user).catch(()=>{});throw e;}
+  }finally{await deleteApp(secundaria);}
+  aviso('Usuario creado. Puede establecer su contraseña desde la pantalla de acceso.');
+});
+
+opciones(actividadForm.elements.entidad,Object.keys(MUNICIPIOS).map(n=>[n,n]));
+opciones($('filtro'),[['','Todos'],...Object.entries(ESTADOS),['reportada','Reportada']]);
+actividadForm.elements.entidad.onchange=()=>municipio();
+estadoForm.elements.estado.onchange=actualizarFechas;
+for(const id of ['buscar','desde','hasta','filtro'])$(id).addEventListener('input',pintar);
+for(const b of document.querySelectorAll('[data-vista]'))b.onclick=()=>vista(b.dataset.vista);
+for(const b of document.querySelectorAll('[data-cerrar]'))b.onclick=()=>b.closest('dialog').close();
+$('nueva').onclick=()=>abrirAlta('planificada');
+$('adicional').onclick=()=>abrirAlta('adicional');
+$('nuevo-usuario').onclick=()=>{usuariosForm.reset();dialogo('editor-usuario');};
+$('exportar').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([aCsv(filtradas())],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='agenda-municipal-'+hoy()+'.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('salir').onclick=()=>signOut(auth).catch(e=>aviso(textoError(e),true));
+$('login').onsubmit=async e=>{
+  e.preventDefault();
+  const {correo,clave}=campos(e.target);
+  e.submitter.disabled=true;
+  try{await signInWithEmailAndPassword(auth,correo.trim(),clave);e.target.elements.clave.value='';}
+  catch(error){aviso(textoError(error),true);}
+  finally{e.submitter.disabled=false;}
+};
+$('recuperar').onclick=async()=>{
+  const input=$('login').elements.correo;
+  if(!input.reportValidity())return;
+  $('recuperar').disabled=true;
+  try{
+    await sendPasswordResetEmail(auth,input.value.trim());
+    aviso('Si el correo está registrado, recibirá el enlace para establecer la contraseña.');
+  }catch(e){aviso(textoError(e),true);}
+  finally{$('recuperar').disabled=false;}
+};
+
+$('verificar-correo').onclick=async()=>{
+  $('verificar-correo').disabled=true;
+  try{await sendEmailVerification(persona);aviso('Se envió el enlace de verificación.');}
+  catch(e){aviso(textoError(e),true);$('verificar-correo').disabled=false;}
+};
+$('correo-verificado').onclick=async()=>{
+  try{
+    await persona.reload();
+    if(!persona.emailVerified){aviso('El correo sigue sin verificar. Abre el enlace que recibiste y vuelve a intentar.',true);return;}
+    await persona.getIdToken(true);await iniciar(persona);
+  }catch(e){aviso(textoError(e),true);}
+};
+
+async function iniciar(user){
+  const token=++ui;
+  dejarAgenda?.();dejarUsuarios?.();
+  $('acceso').hidden=!!user;$('cuenta').hidden=!user;$('sistema').hidden=true;$('verificacion').hidden=true;
+  for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  agenda={};usuarios={};rol=null;cargada=false;persona=user;
+  if(!user){aviso();return;}
+  aviso('Comprobando el acceso…');$('usuario').textContent=user.email;
+  try{
+    const global=await administrador(user);
+    if(token!==ui)return;
+    if(!global&&!user.emailVerified){
+      $('verificar-correo').disabled=false;
+      $('verificacion').hidden=false;aviso();return;
+    }
+    const membresia=await leer('usuarios/'+user.uid).catch(e=>{if(!global)throw e;return null;});
+    if(token!==ui)return;
+    rol=global?'admin':membresia?.rol;
+    if(!Object.hasOwn(ROLES,rol)){aviso('Esta cuenta no está habilitada para Gestión Municipal.',true);return;}
+    $('usuario').textContent=(membresia?.nombre||user.email)+' · '+ROLES[rol];
+    $('nav-reportes').hidden=rol==='consulta';$('nav-usuarios').hidden=rol!=='admin';
+    $('nueva').hidden=rol==='consulta';$('adicional').hidden=rol==='consulta';
+    $('sistema').hidden=false;$('agenda-resumen').textContent='Cargando agenda…';vista('agenda');aviso();
+    let abrir= new URLSearchParams(location.search).get('reporte');
+    dejarAgenda=onValue(nodo('agenda'),s=>{
+      if(token!==ui)return;
+      agenda=s.val()||{};cargada=true;pintar();
+      if(abrir&&agenda[abrir]&&puedeEditar(rol,user.uid,agenda[abrir]))void verActividad(abrir,true);
+      abrir=null;
+    },()=>{if(token===ui)aviso('No se pudo cargar la agenda.',true);});
+    if(rol==='admin')dejarUsuarios=onValue(nodo('usuarios'),s=>{if(token===ui){usuarios=s.val()||{};pintarUsuarios();}});
+  }catch(e){if(token===ui)aviso(textoError(e),true);}
+}
+onAuthStateChanged(auth,iniciar);
