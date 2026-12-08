@@ -260,6 +260,8 @@ legend { font-weight: 650; }
 .estado-foto { font-size: .84rem; color: var(--muted); font-weight: 400; }
 
 @media (max-width: 1040px) {
+  .registro-usuario { grid-template-columns: minmax(0, 1fr) auto; }
+  .registro-usuario .acciones { grid-column: 1 / -1; justify-content: flex-start; }
   .actividad:not(.registro-usuario) { grid-template-columns: minmax(118px, .35fr) minmax(0, 1fr); }
   .actividad:not(.registro-usuario) .acciones { grid-column: 2; justify-content: flex-start; }
 }

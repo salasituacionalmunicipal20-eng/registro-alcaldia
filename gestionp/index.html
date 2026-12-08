@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f7f9fa">
   <title>Gestión Municipal · Cristóbal Rojas</title>
-  <link rel="stylesheet" href="/gestionp/estilo.css?v=3">
-  <script type="module" src="/gestionp/app.mjs?v=6"></script>
+  <link rel="stylesheet" href="/gestionp/estilo.css?v=4">
+  <script type="module" src="/gestionp/app.mjs?v=7"></script>
 </head>
 <body>
   <header class="marca">
@@ -187,6 +187,15 @@
       <p id="aviso-eliminar-usuario"></p>
       <p class="error" role="alert" hidden></p>
       <div class="acciones pie"><button type="button" class="secundario" data-cerrar autofocus>Cancelar</button><button class="destructivo">Eliminar acceso</button></div>
+    </form>
+  </dialog>
+  <dialog id="restablecer-usuario" aria-labelledby="restablecer-usuario-titulo" aria-describedby="ayuda-restablecer-usuario">
+    <form id="form-restablecer-usuario">
+      <h2 id="restablecer-usuario-titulo">Restablecer contraseña</h2>
+      <p id="ayuda-restablecer-usuario">El usuario recibirá un enlace para elegir una nueva contraseña.</p>
+      <dl class="ficha" id="destino-restablecer-usuario"></dl>
+      <p class="error" role="alert" hidden></p>
+      <div class="acciones pie"><button type="button" class="secundario" data-cerrar autofocus>Cancelar</button><button class="primario">Enviar enlace</button></div>
     </form>
   </dialog>
 </body>

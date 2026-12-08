@@ -16,10 +16,11 @@ const reporteForm = $('form-reporte');
 const estadoForm = $('form-estado');
 const usuariosForm = $('form-usuario');
 const eliminarUsuarioForm = $('form-eliminar-usuario');
+const restablecerUsuarioForm = $('form-restablecer-usuario');
 const opciones = (select, valores) => select.replaceChildren(...valores.map(([v,t])=>new Option(t,v)));
 const normalizar = t=>String(t).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es');
 let persona, miembro, rol, agenda={}, usuarios={}, dejarAgenda, dejarUsuarios, dejarPerfil, dejarVinculo, ui=0, detalle=0, cargada=false, seleccion;
-let usuarioEditado, usuarioParaEliminar;
+let usuarioEditado, usuarioParaEliminar, usuarioParaRestablecer;
 const fotos = Array(4).fill(null);
 const trabajos = new Set();
 const formatoNumero = new Intl.NumberFormat('es-VE');
@@ -163,7 +164,13 @@ function pintarUsuarios() {
       const ficha=$('datos-usuario');ficha.replaceChildren();
       for(const [campo,valor] of [['Nombre',u.nombre],['Correo de acceso',u.correo],['Rol',ROLES[u.rol]]])par(ficha,campo,valor);
       dialogo('ficha-usuario');
-    }),boton('Editar',()=>abrirUsuario(id)));
+    }),boton('Editar',()=>abrirUsuario(id)),boton('Restablecer contraseña',()=>{
+      usuarioParaRestablecer={id,revision:u.revision??0};
+      const destino=$('destino-restablecer-usuario');destino.replaceChildren();
+      par(destino,'Nombre',u.nombre);
+      par(destino,'Correo de acceso',u.correo);
+      dialogo('restablecer-usuario');
+    }));
     if(id!==miembro){
       const eliminar=boton('Eliminar',()=>{
         usuarioParaEliminar={id,revision:u.revision??0};
@@ -393,6 +400,21 @@ guardar(eliminarUsuarioForm,async()=>{
   if(id===miembro)throw new Error('No puedes eliminar tu propio acceso.');
   await update(nodo(),{['usuarios/'+id]:null,['correos/'+claveCorreo(u.correo)]:null});
   aviso('Acceso eliminado de Gestión Municipal.');
+});
+
+guardar(restablecerUsuarioForm,async()=>{
+  const objetivo=usuarioParaRestablecer;
+  const usuario=usuarioVigente(objetivo);
+  const sesion=ui;
+  const idToken=await persona.getIdToken();
+  if(sesion!==ui)return;
+  const respuesta=await fetch('/api/usuarios/restablecer-contrasena',{
+    method:'POST',headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
+    body:JSON.stringify(objetivo),signal:AbortSignal.timeout(17000)
+  }).catch(()=>{throw new Error('No se pudo confirmar el envío del enlace. Inténtalo más tarde.');});
+  const resultado=await respuesta.json().catch(()=>null);
+  if(!respuesta.ok||!resultado?.ok)throw new Error(resultado?.error||'No se pudo confirmar el envío del enlace. Inténtalo más tarde.');
+  if(sesion===ui)aviso('Enlace de restablecimiento enviado a '+usuario.correo+'.');
 });
 
 opciones(actividadForm.elements.entidad,Object.keys(MUNICIPIOS).map(n=>[n,n]));
