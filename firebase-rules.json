@@ -528,6 +528,7 @@
       }
     },
     "caminata_nocturna_5k": {
+      ".indexOn": ["fecha_registro"],
       ".read": "auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin'",
       "$cedula": {
         "telefono": {
@@ -3164,7 +3165,8 @@
         }
       },
       ".indexOn": [
-        "lider_cedula"
+        "lider_cedula",
+        "numero_inscripcion"
       ]
     },
     "caminata_navidena_5k_2026_numeracion": {

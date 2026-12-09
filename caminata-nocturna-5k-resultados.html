@@ -105,14 +105,22 @@
         <div id="cargando" class="estado">Verificando acceso y cargando inscripciones…</div>
         <div id="restringido" class="estado hidden"><b>Acceso restringido.</b><br />Este panel está disponible únicamente para administradores.</div>
         <div id="contenido" class="hidden">
-            <section class="kpis">
+            <section class="panel">
+                <div class="acciones">
+                    <button id="vistaCompleta" class="btn-blue" type="button">Ver filtros, totales e informes</button>
+                    <button id="vistaReciente" class="btn-dark hidden" type="button">Volver a las inscripciones recientes</button>
+                    <button id="reintentarPagina" class="btn-dark hidden" type="button">Reintentar consulta</button>
+                    <span id="estadoConsultas" role="status"></span>
+                </div>
+            </section>
+            <section id="totalesEvento" class="kpis hidden">
                 <div class="kpi"><span>Inscripciones</span><strong id="kTotal">0</strong></div>
                 <div class="kpi"><span>Registradas hoy</span><strong id="kHoy">0</strong></div>
                 <div class="kpi"><span>Hombres</span><strong id="kHombres">0</strong></div>
                 <div class="kpi"><span>Mujeres</span><strong id="kMujeres">0</strong></div>
                 <div class="kpi"><span>Edad promedio</span><strong id="kPromedio">—</strong></div>
             </section>
-            <section class="panel">
+            <section id="distribucionEvento" class="panel hidden">
                 <h2>Distribución en tiempo real por sexo y edad</h2>
                 <div class="distribucion">
                     <div class="bloque-dist"><h3>Cantidad por sexo</h3><div id="distSexo"></div></div>
@@ -124,7 +132,7 @@
                 <img id="qrFormulario" alt="Código QR del formulario público" />
                 <div><h2>Compartir formulario público</h2><div class="enlace">https://tinyurl.com/caminata5kcharallave</div><div class="acciones"><button id="copiarEnlace" class="btn-blue">Copiar enlace</button><a class="linkbtn btn-green" target="_blank" href="https://wa.me/?text=Inscr%C3%ADbete%20en%20la%201ra%20Caminata%20Nocturna%205K%3A%20https%3A%2F%2Ftinyurl.com%2Fcaminata5kcharallave">Compartir por WhatsApp</a><a class="linkbtn btn-dark" target="_blank" href="https://api.qrserver.com/v1/create-qr-code/?size=600x600&download=1&data=https%3A%2F%2Ftinyurl.com%2Fcaminata5kcharallave">Descargar QR</a></div></div>
             </section>
-            <section class="panel">
+            <section id="filtrosEvento" class="panel hidden">
                 <h2>Filtros e informes</h2>
                 <div class="filtros">
                     <input id="buscar" placeholder="Buscar nombre, cédula, teléfono o dirección" />
@@ -171,10 +179,11 @@
     </section>
 
     <script type="module">
+        import { mostrarFotografiasAlAbrir } from './fotografias-demanda.mjs?v=20261209';
         import {ordenarInscripciones} from './caminata-orden.js?v=20261006';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-        import { getDatabase, ref, child, get, onValue, remove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+        import { getDatabase, ref, child, get, onValue, remove, query, orderByChild, limitToLast, endBefore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
         import { dibujarHeaderPDF, dibujarFooterPDF } from "./pdf-header.js";
 
         const firebaseConfig={apiKey:"AIzaSyCEqiu5ypPSGbS6nzju6VZtd2RIRYRDmGU",authDomain:"alcaldia-admin.firebaseapp.com",databaseURL:"https://alcaldia-admin-default-rtdb.firebaseio.com",projectId:"alcaldia-admin",storageBucket:"alcaldia-admin.firebasestorage.app",messagingSenderId:"945828226894",appId:"1:945828226894:web:0efeebeb270357e6f5201f",measurementId:"G-P4QSQR0XGE"};
@@ -190,20 +199,88 @@
         const sexoCanonico=v=>({Masculino:'Hombre',Femenino:'Mujer'}[v]||v||'');
         function filasDistribucion(items,total){return items.map(([nombre,cantidad])=>`<div class="renglon-dist"><span>${texto(nombre)}</span><div class="barra"><span style="width:${total?Math.round(cantidad*100/total):0}%"></span></div><strong>${cantidad}</strong></div>`).join('');}
 
+        let modoCompleto=false, conectado=false, haySiguiente=false, cargandoPagina=false;
+        let cursores=[null], cursorSiguiente=null, dejarConsulta=null, consultaActual=0;
+        const nodoInscripciones=ref(database,'caminata_nocturna_5k');
+
+        function cambiarVista(completa){
+            modoCompleto=completa;
+            pagina=1;
+            cursores=[null];
+            $('tbody').replaceChildren();
+            $('sinDatos').classList.add('hidden');
+            const ids=['totalesEvento','distribucionEvento','filtrosEvento'];
+            ids.forEach(id=>$(id).classList.add('hidden'));
+            $('vistaCompleta').classList.toggle('hidden',completa);
+            $('vistaReciente').classList.toggle('hidden',!completa);
+            consultar();
+        }
+
+        function consultar(){
+            if(!conectado)return;
+            dejarConsulta?.();
+            const id=++consultaActual;
+            const cursor=cursores[pagina-1];
+            const lectura=modoCompleto?nodoInscripciones:query(
+                nodoInscripciones,orderByChild('fecha_registro'),
+                ...(cursor?[endBefore(cursor.fecha,cursor.id)]:[]),limitToLast(POR_PAGINA+1));
+            cargandoPagina=true;
+            $('reintentarPagina').classList.add('hidden');
+            $('estadoConsultas').textContent=modoCompleto?'Cargando inscripciones para los informes…':'Cargando esta página…';
+            $('anterior').disabled=true;
+            $('siguiente').disabled=true;
+            dejarConsulta=onValue(lectura,snap=>{
+                if(id!==consultaActual)return;
+                if(modoCompleto){
+                    registros=ordenarInscripciones(Object.entries(snap.val()||{}).map(([id,r])=>({id,...r})));
+                    ['totalesEvento','distribucionEvento','filtrosEvento'].forEach(id=>$(id).classList.remove('hidden'));
+                }else{
+                    const filas=[];
+                    snap.forEach(hijo=>{filas.push({...hijo.val(),id:hijo.key});});
+                    haySiguiente=filas.length>POR_PAGINA;
+                    const paginaActual=filas.reverse().slice(0,POR_PAGINA);
+                    const ultimo=paginaActual.at(-1);
+                    cursorSiguiente=ultimo?{fecha:ultimo.fecha_registro??null,id:ultimo.id}:null;
+                    registros=ordenarInscripciones(paginaActual);
+                }
+                cargandoPagina=false;
+                $('estadoConsultas').textContent='';
+                actualizar();
+            },()=>{
+                if(id!==consultaActual)return;
+                cargandoPagina=false;
+                $('estadoConsultas').textContent='No se pudieron cargar las inscripciones. Vuelve a abrir esta vista.';
+                $('reintentarPagina').classList.remove('hidden');
+            });
+        }
+
+        $('vistaCompleta').addEventListener('click',()=>cambiarVista(true));
+        $('vistaReciente').addEventListener('click',()=>cambiarVista(false));
+        $('reintentarPagina').addEventListener('click',consultar);
+
         onAuthStateChanged(auth,async user=>{
+            conectado=false; dejarConsulta?.(); ++consultaActual;
             if(!user){location.href='index.html';return;}
             const esSuper=user.email==='carlos.admin@alcaldia.com'; let permitido=esSuper;
             if(!esSuper){try{const snap=await get(child(ref(database),`operadores/${user.uid}`));permitido=snap.exists()&&snap.val().rol==='admin';}catch(e){permitido=false;}}
             $('cargando').classList.add('hidden');
             if(!permitido){$('restringido').classList.remove('hidden');return;}
             $('contenido').classList.remove('hidden');
-            onValue(ref(database,'caminata_nocturna_5k'),snap=>{registros=ordenarInscripciones(Object.entries(snap.val()||{}).map(([id,r])=>({id,...r}))); actualizar();});
+            conectado=true; cambiarVista(false);
         });
         $('cerrarSesion').addEventListener('click',()=>signOut(auth).then(()=>location.href='index.html'));
         $('qrFormulario').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent('https://tinyurl.com/caminata5kcharallave');
         $('copiarEnlace').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('https://tinyurl.com/caminata5kcharallave');$('copiarEnlace').textContent='Enlace copiado';setTimeout(()=>$('copiarEnlace').textContent='Copiar enlace',1800);}catch(e){prompt('Copia este enlace:','https://tinyurl.com/caminata5kcharallave');}});
 
         function actualizar(){
+            if(!modoCompleto){
+                dibujarPagina(registros);
+                $('paginaInfo').textContent=`Página ${pagina} · ${registros.length} inscripciones en esta página`;
+                $('tituloTabla').textContent='Inscripciones recientes';
+                $('anterior').disabled=pagina===1||cargandoPagina;
+                $('siguiente').disabled=!haySiguiente||cargandoPagina;
+                return;
+            }
             const q=normalizar($('buscar').value), mun=$('fMunicipio').value, sexo=$('fSexo').value, enf=$('fEnfermedad').value, fotos=$('fFotos').value;
             filtrados=registros.filter(r=>(!q||normalizar([r.nombre_apellido,r.cedula,r.telefono,r.direccion_habitacion,r.municipio].join(' ')).includes(q))&&(!mun||r.municipio===mun)&&(!sexo||sexoCanonico(r.sexo)===sexo)&&(!enf||r.padece_enfermedad===enf)&&(!fotos||(fotos==='si'?r.tiene_fotos:!r.tiene_fotos)));
             const municipios=[...new Set(registros.map(r=>r.municipio).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
@@ -217,25 +294,46 @@
             const porEdad=new Map();edades.forEach(e=>porEdad.set(e,(porEdad.get(e)||0)+1));$('distEdades').innerHTML=porEdad.size?[...porEdad.entries()].sort((a,b)=>a[0]-b[0]).map(([edad,cantidad])=>`<div class="edad-chip"><b>${cantidad}</b> persona${cantidad===1?'':'s'} de ${edad} año${edad===1?'':'s'}</div>`).join(''):'<span style="color:#64748b;font-size:13px">Aún no hay edades registradas.</span>';
             const paginas=Math.max(1,Math.ceil(filtrados.length/POR_PAGINA)); if(pagina>paginas)pagina=paginas;
             const inicio=(pagina-1)*POR_PAGINA, lista=filtrados.slice(inicio,inicio+POR_PAGINA);
-            $('tbody').innerHTML=lista.map((r,i)=>`<tr><td>${texto(r.numero_inscripcion??'Sin asignar')}</td><td><b>${texto(r.nombre_apellido)}</b></td><td>${texto(r.cedula)}</td><td>${texto(r.edad)}</td><td>${texto(sexoCanonico(r.sexo))}</td><td>${texto(r.telefono)}</td><td>${texto(r.municipio)}</td><td class="${r.padece_enfermedad==='Sí'?'si':''}">${texto(r.padece_enfermedad)}</td><td class="${r.toma_medicamento==='Sí'?'si':''}">${texto(r.toma_medicamento)}</td><td class="${r.tiene_fotos?'foto':''}">${r.tiene_fotos?'Sí':'No'}</td><td>${fechaHora(r.fecha_registro)}</td><td><div class="acciones-fila"><button class="btn-blue ver" data-id="${texto(r.id)}">Ver ficha</button><button class="btn-red imprimir-uno" data-id="${texto(r.id)}">🖨 Imprimir 1×1</button></div></td></tr>`).join('');
+            dibujarPagina(lista);
             $('sinDatos').classList.toggle('hidden',lista.length>0); $('paginaInfo').textContent=`Página ${pagina} de ${paginas} · ${filtrados.length} resultado(s)`; $('anterior').disabled=pagina===1; $('siguiente').disabled=pagina===paginas; $('tituloTabla').textContent=`Detalle de inscripciones (${filtrados.length})`;
+        }
+        function dibujarPagina(lista){
+            $('tbody').innerHTML=lista.map((r,i)=>`<tr><td>${texto(r.numero_inscripcion??'Sin asignar')}</td><td><b>${texto(r.nombre_apellido)}</b></td><td>${texto(r.cedula)}</td><td>${texto(r.edad)}</td><td>${texto(sexoCanonico(r.sexo))}</td><td>${texto(r.telefono)}</td><td>${texto(r.municipio)}</td><td class="${r.padece_enfermedad==='Sí'?'si':''}">${texto(r.padece_enfermedad)}</td><td class="${r.toma_medicamento==='Sí'?'si':''}">${texto(r.toma_medicamento)}</td><td class="${r.tiene_fotos?'foto':''}">${r.tiene_fotos?'Sí':'No'}</td><td>${fechaHora(r.fecha_registro)}</td><td><div class="acciones-fila"><button class="btn-blue ver" data-id="${texto(r.id)}">Ver ficha</button><button class="btn-red imprimir-uno" data-id="${texto(r.id)}">🖨 Imprimir 1×1</button></div></td></tr>`).join('');
+            $('sinDatos').classList.toggle('hidden',lista.length>0);
+            $('sinDatos').textContent=modoCompleto?'No hay inscripciones que coincidan con los filtros.':'No hay inscripciones en esta página.';
             document.querySelectorAll('.ver').forEach(b=>b.addEventListener('click',()=>abrirFicha(b.dataset.id)));
             document.querySelectorAll('.imprimir-uno').forEach(b=>b.addEventListener('click',()=>imprimirRegistro(b.dataset.id)));
         }
         ['buscar','fMunicipio','fSexo','fEnfermedad','fFotos'].forEach(id=>$(id).addEventListener(id==='buscar'?'input':'change',()=>{pagina=1;actualizar();}));
         $('limpiar').addEventListener('click',()=>{['buscar','fMunicipio','fSexo','fEnfermedad','fFotos'].forEach(id=>$(id).value='');pagina=1;actualizar();});
-        $('anterior').addEventListener('click',()=>{if(pagina>1){pagina--;actualizar();}}); $('siguiente').addEventListener('click',()=>{if(pagina*POR_PAGINA<filtrados.length){pagina++;actualizar();}});
+        $('anterior').addEventListener('click',()=>{
+            if(pagina===1||cargandoPagina)return;
+            pagina--;
+            if(modoCompleto)actualizar();
+            else consultar();
+        });
+        $('siguiente').addEventListener('click',()=>{
+            if(cargandoPagina)return;
+            if(modoCompleto){
+                if(pagina*POR_PAGINA<filtrados.length){pagina++;actualizar();}
+                return;
+            }
+            if(!haySiguiente||!cursorSiguiente)return;
+            cursores[pagina]=cursorSiguiente;
+            pagina++;
+            consultar();
+        });
 
         async function fotosDe(id){const s=await get(ref(database,`caminata_nocturna_5k_fotos/${id}`));return s.val()||{};}
-        async function abrirFicha(id){
-            actual=registros.find(r=>r.id===id); if(!actual)return;
-            $('modal').classList.remove('hidden'); $('modalBody').innerHTML='<p>Cargando ficha y fotografías…</p>';
-            let fotos={};
-            try{fotos=actual.tiene_fotos?await fotosDe(id):{};}catch(e){$('modalBody').innerHTML='<p style="color:#b91c1c"><b>No se pudieron cargar las fotografías.</b><br />Cierra la ficha e intenta nuevamente.</p>';return;}
-            actual={...actual,_fotos:fotos};
+        function abrirFicha(id){
+            const ficha=registros.find(r=>r.id===id); if(!ficha)return;
+            actual={...ficha};
+            $('modal').classList.remove('hidden');
             const campos=[['N.º de inscripción',actual.numero_inscripcion??'Sin asignar'],['Nombre y apellido',actual.nombre_apellido],['Cédula',actual.cedula],['Teléfono',actual.telefono],['Fecha de nacimiento',fechaCorta(actual.fecha_nacimiento)],['Edad',actual.edad+' años'],['Sexo',sexoCanonico(actual.sexo)],['Municipio',actual.municipio],['Dirección de habitación',actual.direccion_habitacion,'completo'],['Padece alguna enfermedad',actual.padece_enfermedad],['Enfermedad o condición',actual.enfermedad_detalle||'No aplica'],['Toma algún medicamento',actual.toma_medicamento],['Medicamento',actual.medicamento_detalle||'No aplica'],['Fecha de inscripción',fechaLarga(actual.fecha_registro),'completo']];
-            const galeria=Object.values(fotos).filter(Boolean).map((src,i)=>`<a href="${src}" download="caminata_${texto(actual.cedula)}_foto_${i+1}.jpg" title="Abrir o descargar foto"><img src="${src}" alt="Foto ${i+1} de ${texto(actual.nombre_apellido)}" /></a>`).join('');
-            $('modalBody').innerHTML=`<div class="detalle">${campos.map(c=>`<div class="dato ${c[2]||''}"><b>${c[0]}</b>${texto(c[1])}</div>`).join('')}</div><h3 style="margin-top:16px;color:#7c2d12">Fotografías (${Object.values(fotos).filter(Boolean).length})</h3>${galeria?`<div class="galeria">${galeria}</div>`:'<p style="color:#64748b;margin-top:8px">Esta inscripción no tiene fotografías.</p>'}<div class="modal-actions"><button id="imprimirFicha" class="btn-blue">🖨 Imprimir este registro 1×1</button><button id="pdfFicha" class="btn-red">Descargar ficha PDF</button><button id="eliminar" class="btn-dark">Eliminar inscripción</button></div>`;
+            $('modalBody').innerHTML=`<div class="detalle">${campos.map(c=>`<div class="dato ${c[2]||''}"><b>${c[0]}</b>${texto(c[1])}</div>`).join('')}</div><h3>Fotografías</h3><div id="fotosEnFicha"></div><div class="modal-actions"><button id="imprimirFicha" class="btn-blue">🖨 Imprimir este registro 1×1</button><button id="pdfFicha" class="btn-red">Descargar ficha PDF</button><button id="eliminar" class="btn-dark">Eliminar inscripción</button></div>`;
+            const panelFotos=$('fotosEnFicha'), detalle=actual;
+            if(detalle.tiene_fotos) mostrarFotografiasAlAbrir(panelFotos,{leer:()=>fotosDe(id),nombre:detalle.nombre_apellido,archivo:'caminata_foto',alCargar:fotos=>{detalle._fotos=fotos;}});
+            else panelFotos.textContent='Esta inscripción no tiene fotografías.';
             $('imprimirFicha').addEventListener('click',()=>imprimirRegistro(actual)); $('pdfFicha').addEventListener('click',()=>generarFichaPDF(actual)); $('eliminar').addEventListener('click',eliminarActual);
         }
         function prepararFotosImpresion(fotos,nombre,cedula){

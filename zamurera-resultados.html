@@ -750,22 +750,50 @@ body { font-family: "Segoe UI", system-ui, Arial, sans-serif; color:#0f172a; bac
                 <h4>Inmueble (procedencia)</h4>${INM.map(c => fila(c[1], valInm(inm, c[0]))).join('')}
                 <h4>Gestión social (Vivienda Miranda)</h4>${GS_COMUNIDAD.map(c => fila(c[1], gs[c[0]])).join('')}
                 ${(Array.isArray(r.entregas) && r.entregas.length) ? ('<h4>📦 Solicitud de retiro del centro de acopio ' + (r.entregas_posteadas ? '<span style="font-size:11px;color:#16a34a;">✓ aceptada y descontada</span>' : '<span style="font-size:11px;color:#b45309;">pendiente de aprobar</span>') + '</h4>' + r.entregas.map(e => fila((e.articulo || '') + (e.presentacion ? ' · ' + e.presentacion : ''), (e.cantidad || '') + ' ' + (e.unidad || '') + (e.categoria ? ' · ' + e.categoria : ''))).join('') + ((r.entregas_posteadas !== true) ? '<button class="btn-exp" id="btnAprobarRetiro" style="background:#16a34a;margin-top:8px;">✅ Aceptar solicitud de retiro del centro de acopio</button>' : '')) : ''}
-                <h4>Familias</h4>${famsHtml}
+                <h4>Familias</h4>
+                <button class="btn-exp" id="btnFotosDet" type="button">Ver fotografías de las familias</button>
+                <p id="estadoFotosDet" role="status"></p>
+                ${famsHtml}
                 <button class="btn-exp" id="btnEditarDet" style="background:#f59e0b;margin-top:16px;width:100%;">✏️ Editar / completar este ingreso</button>
                 <button class="cerrar" id="cerrarModal" style="margin-top:8px;">Cerrar</button>`;
             $('modalBg').classList.add('show');
             $('cerrarModal').addEventListener('click', () => $('modalBg').classList.remove('show'));
             const _bAp = $('btnAprobarRetiro'); if (_bAp) _bAp.addEventListener('click', () => aprobarRetiro(r.id));
             const _bEd = $('btnEditarDet'); if (_bEd) _bEd.addEventListener('click', () => editar(r.id));
-            // cargar fotos bajo demanda (nuevo esquema f{fi}_jefe / f{fi}_i{ii}; viejo esquema jefe / m{i})
-            get(ref(database, 'zamurera_fotos/' + id)).then(snap => {
-                if (!snap.exists()) return; const f = snap.val() || {};
-                fams.forEach((fam, fi) => {
-                    const jk = ('f' + fi + '_jefe' in f) ? f['f' + fi + '_jefe'] : (fi === 0 ? f.jefe : null);
-                    const jel = $('ph_' + fi + '_jefe'); if (jel && jk) jel.innerHTML = `<img class="foto-p" src="${jk}" alt="">`;
-                    fam.integrantes.forEach((m, i) => { const key = ('f' + fi + '_i' + i in f) ? f['f' + fi + '_i' + i] : (fi === 0 ? f['m' + i] : null); const el = $('ph_' + fi + '_' + i); if (el && key) el.innerHTML = `<img class="foto-p" src="${key}" alt="">`; });
-                });
-            }).catch(() => {});
+            const fotosBoton=$('btnFotosDet'), estadoFotos=$('estadoFotosDet');
+            fotosBoton.addEventListener('click',async ()=>{
+                fotosBoton.disabled=true;
+                estadoFotos.textContent='Cargando fotografías…';
+                try {
+                    const snap=await get(ref(database,'zamurera_fotos/'+id));
+                    if(!fotosBoton.isConnected)return;
+                    const fotos=snap.val()||{};
+                    let mostradas=0;
+                    function pintarFoto(destino,src){
+                        if(!destino||typeof src!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(src))return;
+                        const foto=document.createElement('img');
+                        foto.className='foto-p';
+                        foto.src=src;
+                        foto.alt='Fotografía de la persona';
+                        destino.replaceChildren(foto);
+                        mostradas++;
+                    }
+                    fams.forEach((familia,fi)=>{
+                        pintarFoto($('ph_'+fi+'_jefe'),fotos['f'+fi+'_jefe']??(fi===0?fotos.jefe:null));
+                        familia.integrantes.forEach((_,i)=>{
+                            pintarFoto($('ph_'+fi+'_'+i),fotos['f'+fi+'_i'+i]??(fi===0?fotos['m'+i]:null));
+                        });
+                    });
+                    estadoFotos.textContent=mostradas?'Fotografías cargadas.':'No hay fotografías disponibles.';
+                    fotosBoton.hidden=mostradas>0;
+                    fotosBoton.disabled=mostradas>0;
+                } catch {
+                    if(fotosBoton.isConnected){
+                        estadoFotos.textContent='No se pudieron cargar las fotografías. Vuelve a intentarlo.';
+                        fotosBoton.disabled=false;
+                    }
+                }
+            });
         }
         $('modalBg').addEventListener('click', (e) => { if (e.target === $('modalBg')) $('modalBg').classList.remove('show'); });
 

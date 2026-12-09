@@ -188,6 +188,7 @@
     </section>
 
     <script type="module">
+        import { mostrarFotografiasAlAbrir } from './fotografias-demanda.mjs?v=20261209';
         import {iniciarCrudNavidad} from './caminata-navidena-5k-crud.mjs?v=20261023-crud2';
         import {crearPlanillasPDF,mostrarPlanillasPDF,crearPlanillasPorLotes} from "./caminata-navidena-5k-pdf.mjs?v=20261023-numero-grande";
         import {ordenarGrupos as ordenarInscripciones,documentoParticipante,numeroParticipante,EVENTO,TALLAS,ETIQUETAS_EVENTO,filasEvento,rellenarCamposEvento,rellenarNotas,NOTAS} from './caminata-navidena-5k-datos.mjs?v=20261020-numeros';
@@ -250,15 +251,15 @@
         $('anterior').addEventListener('click',()=>{if(pagina>1){pagina--;actualizar();}}); $('siguiente').addEventListener('click',()=>{if(pagina*POR_PAGINA<filtrados.length){pagina++;actualizar();}});
 
         async function fotosDe(id){const s=await get(ref(database,`caminata_navidena_5k_2026_fotos/${id}`));return s.val()||{};}
-        async function abrirFicha(id){
-            actual=registros.find(r=>r.id===id); if(!actual)return;
-            $('modal').classList.remove('hidden'); $('modalBody').innerHTML='<p>Cargando ficha y fotografías…</p>';
-            let fotos={};
-            try{fotos=actual.tiene_fotos?await fotosDe(id):{};}catch(e){$('modalBody').innerHTML='<p style="color:#b91c1c"><b>No se pudieron cargar las fotografías.</b><br />Cierra la ficha e intenta nuevamente.</p>';return;}
-            actual={...actual,_fotos:fotos};
+        function abrirFicha(id){
+            const ficha=registros.find(r=>r.id===id); if(!ficha)return;
+            actual={...ficha};
+            $('modal').classList.remove('hidden');
             const campos=[['N.º de inscripción',numeroParticipante(actual)],['Nombre y apellido',actual.nombre_apellido],['Cédula',documentoParticipante(actual)],['Teléfono',actual.telefono],['Fecha de nacimiento',fechaCorta(actual.fecha_nacimiento)],['Edad',actual.edad+' años'],['Sexo',sexoCanonico(actual.sexo)],['Municipio',actual.municipio],['Dirección de habitación',actual.direccion_habitacion,'completo'],['Padece alguna enfermedad',actual.padece_enfermedad],['Enfermedad o condición',actual.enfermedad_detalle||'No aplica'],['Toma algún medicamento',actual.toma_medicamento],['Medicamento',actual.medicamento_detalle||'No aplica'],['Fecha de inscripción',fechaLarga(actual.fecha_registro),'completo'],...filasEvento(actual)];
-            const galeria=Object.values(fotos).filter(Boolean).map((src,i)=>`<a href="${src}" download="caminata_${texto(actual.cedula||actual.id)}_foto_${i+1}.jpg" title="Abrir o descargar foto"><img src="${src}" alt="Foto ${i+1} de ${texto(actual.nombre_apellido)}" /></a>`).join('');
-            $('modalBody').innerHTML=`<div class="detalle">${campos.map(c=>`<div class="dato ${c[2]||''}"><b>${c[0]}</b>${texto(c[1])}</div>`).join('')}</div><h3 style="margin-top:16px;color:#8f1d2c">Fotografías (${Object.values(fotos).filter(Boolean).length})</h3>${galeria?`<div class="galeria">${galeria}</div>`:'<p style="color:#64748b;margin-top:8px">Esta inscripción no tiene fotografías.</p>'}<div class="modal-actions"><button class="btn-green editar-inscripcion" data-id="${texto(actual.id)}">Editar inscripción</button>${actual.es_lider?`<button id="eliminarGrupo" class="btn-dark">Eliminar grupo familiar</button>`:""}<button id="imprimirFicha" class="btn-blue">🖨 Ver e imprimir PDF</button><button id="pdfFicha" class="btn-red">Descargar ficha PDF</button><button id="eliminar" class="btn-dark">Eliminar inscripción</button></div>`;
+            $('modalBody').innerHTML=`<div class="detalle">${campos.map(c=>`<div class="dato ${c[2]||''}"><b>${c[0]}</b>${texto(c[1])}</div>`).join('')}</div><h3>Fotografías</h3><div id="fotosEnFicha"></div><div class="modal-actions"><button class="btn-green editar-inscripcion" data-id="${texto(actual.id)}">Editar inscripción</button>${actual.es_lider?`<button id="eliminarGrupo" class="btn-dark">Eliminar grupo familiar</button>`:""}<button id="imprimirFicha" class="btn-blue">🖨 Ver e imprimir PDF</button><button id="pdfFicha" class="btn-red">Descargar ficha PDF</button><button id="eliminar" class="btn-dark">Eliminar inscripción</button></div>`;
+            const panelFotos=$('fotosEnFicha'), detalle=actual;
+            if(detalle.tiene_fotos) mostrarFotografiasAlAbrir(panelFotos,{leer:()=>fotosDe(id),nombre:detalle.nombre_apellido,archivo:'caminata_foto',alCargar:fotos=>{detalle._fotos=fotos;}});
+            else panelFotos.textContent='Esta inscripción no tiene fotografías.';
             $('imprimirFicha').addEventListener('click',()=>imprimirRegistro(actual)); $('pdfFicha').addEventListener('click',()=>generarFichaPDF(actual)); $('eliminar').addEventListener('click',eliminarActual); if($('eliminarGrupo'))$('eliminarGrupo').addEventListener('click',()=>crud.eliminar(actual.id,true));
         }
         function prepararFotosImpresion(fotos,nombre,cedula){

@@ -48,6 +48,7 @@
         .paginacion button { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; font-weight: 600; }
         .paginacion button[disabled] { opacity: .4; cursor: default; }
         .paginacion .info { font-size: 13px; color: #64748b; }
+        #detFotoWrap img { max-width: min(220px,100%); max-height: 220px; object-fit: contain; border-radius: 8px; }
         .hidden { display: none !important; }
         .estado-box { text-align: center; padding: 60px 20px; color: #64748b; }
         .estado-box.error { color: #b91c1c; }
@@ -173,6 +174,7 @@
     <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
 
     <script type="module">
+        import { mostrarFotografiasAlAbrir } from './fotografias-demanda.mjs?v=20261209';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
         import { getDatabase, ref, onValue, get, child, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
@@ -420,7 +422,7 @@
                 : `${tipoTxt} · ${r.reporta_nombre || '—'}${r.reporta_ubch ? ' · UBCH: ' + r.reporta_ubch : ''}${r.reporta_telefono ? ' · Tel: ' + r.reporta_telefono : ''}`;
             $('modal').innerHTML = `
                 <h3>${esc((r.nombres||'') + ' ' + (r.apellidos||''))}</h3>
-                <div id="detFotoWrap" style="text-align:center;margin-bottom:10px;${r.tiene_foto ? '' : 'display:none;'}"><img id="detFoto" alt="Foto" style="max-width:220px;max-height:260px;border-radius:10px;border:1px solid #cbd5e1;" /></div>
+                <div id="detFotoWrap"></div>
                 ${fila('Cédula', r.cedula)}
                 ${fila('Edad', edadDe(r.fecha_nacimiento) || '—')}${fila('Sexo', r.sexo === 'F' ? 'Femenino' : r.sexo === 'M' ? 'Masculino' : '—')}
                 ${fila('Teléfono', r.telefono)}
@@ -439,13 +441,11 @@
                 <button class="btn-nav cerrar" style="background:#7f1d1d;" id="cerrarModal">Cerrar</button>`;
             $('modalBg').classList.add('show');
             $('cerrarModal').addEventListener('click', () => $('modalBg').classList.remove('show'));
-            if (r.tiene_foto) {
-                get(ref(database, 'refugiados_fotos/' + id)).then(snap => {
-                    const w = document.getElementById('detFotoWrap'), im = document.getElementById('detFoto');
-                    if (snap.exists() && im) { im.src = snap.val(); if (w) w.style.display = 'block'; }
-                    else if (w) { w.style.display = 'none'; }
-                }).catch(() => {});
-            }
+            if (r.tiene_foto) mostrarFotografiasAlAbrir($('detFotoWrap'), {
+                leer: async () => ({ foto: (await get(ref(database, 'refugiados_fotos/' + id))).val() }),
+                nombre: [r.nombres,r.apellidos].filter(Boolean).join(' '),
+                archivo: 'foto_refugio', claseBoton: 'btn-nav'
+            });
         }
         $('modalBg').addEventListener('click', (e) => { if (e.target === $('modalBg')) $('modalBg').classList.remove('show'); });
 

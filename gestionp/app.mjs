@@ -263,24 +263,51 @@ async function verActividad(id,conReporte=false) {
   $('ver-titulo').textContent=conReporte?'Reporte de actividad':'Actividad';
   ficha($('ver-datos'),a);
   $('ver-fotos').replaceChildren();
+  const verFotos=$('ver-fotos-boton');
+  verFotos.hidden=true;
+  verFotos.disabled=false;
+  verFotos.onclick=null;
   const pdf=$('descargar-reporte');
   pdf.hidden=true;
   pdf.disabled=false;
   $('enviar-correo').hidden=true;
-  $('ver-estado').textContent=conReporte?'Cargando reporte y evidencias…':'';
+  $('ver-estado').textContent=conReporte?'Cargando reporte…':'';
   dialogo('ver');
   if(!conReporte)return;
   try{
-    const [r,imagenes]=await Promise.all([leer('reportes/'+id),leer('fotos/'+id)]);
+    const r=await leer('reportes/'+id);
     if(token!==detalle||!$('ver').open)return;
-    if(!r||!imagenes)throw new Error('El reporte no está disponible.');
+    if(!r)throw new Error('El reporte no está disponible.');
     for(const [t,v] of [['Participación total',r.participantes],['Cantidad de acuerdos o acciones',r.cantidad],
       ['Acuerdos o acciones',r.acuerdos||'Ninguno'],['Reporte cargado',horaCarga(r.creado_en)]]) par($('ver-datos'),t,v);
-    $('ver-fotos').append(...Object.values(imagenes).map((datos,i)=>{
-      const img=document.createElement('img');
-      img.alt='Foto de la actividad '+(i+1);img.src=urlFoto(datos);
-      return img;
-    }));
+    verFotos.hidden=false;
+    verFotos.onclick=async()=>{
+      verFotos.disabled=true;
+      $('ver-estado').textContent='Cargando fotografías…';
+      try{
+        const imagenes=await leer('fotos/'+id);
+        if(token!==detalle||!$('ver').open)return;
+        if(!imagenes||!Object.keys(imagenes).length){
+          $('ver-estado').textContent='No hay fotografías disponibles.';
+          verFotos.disabled=false;
+          return;
+        }
+        const fotosReporte=Object.values(imagenes).map((datos,i)=>{
+          const img=document.createElement('img');
+          img.alt='Foto de la actividad '+(i+1);
+          img.src=urlFoto(datos);
+          return img;
+        });
+        $('ver-fotos').replaceChildren(...fotosReporte);
+        verFotos.hidden=true;
+        $('ver-estado').textContent=`${fotosReporte.length} fotografías cargadas.`;
+      }catch{
+        if(token===detalle&&$('ver').open){
+          $('ver-estado').textContent='No se pudieron cargar las fotografías. Vuelve a intentarlo.';
+          verFotos.disabled=false;
+        }
+      }
+    };
     pdf.onclick=async()=>{
       const sesion=ui;
       pdf.disabled=true;
