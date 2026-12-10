@@ -143,29 +143,26 @@ function pintar() {
   for (const registro of visibles) {
     const fila = document.createElement('tr');
     for (const valor of columnas(registro)) fila.insertCell().textContent = valor;
-    const celdaDocumentos = fila.insertCell();
-    const documentos = document.createElement('div');
-    documentos.className = 'documentos-candidata';
     const ficha = document.createElement('button');
     ficha.type = 'button';
+    ficha.className = 'ficha-candidata';
     ficha.textContent = 'Ficha PDF';
     ficha.setAttribute('aria-label', 'Ficha PDF de ' + registro.candidata.nombre);
     ficha.addEventListener('click', () => prepararPdf(registro, ficha));
-    documentos.append(ficha);
+    const nombre = document.createElement('span');
+    nombre.textContent = registro.candidata.nombre;
+    fila.cells[0].replaceChildren(nombre, ficha);
+    const celdaFoto = fila.insertCell();
     if (registro.tiene_foto) {
       const boton = document.createElement('button');
       boton.type = 'button';
       boton.textContent = 'Ver foto';
       boton.setAttribute('aria-label', 'Ver foto de ' + registro.candidata.nombre);
       boton.addEventListener('click', () => verFoto(registro.id));
-      documentos.append(boton);
+      celdaFoto.append(boton);
     } else {
-      const sinFoto = document.createElement('span');
-      sinFoto.className = 'nota';
-      sinFoto.textContent = 'Sin foto';
-      documentos.append(sinFoto);
+      celdaFoto.textContent = 'Sin foto';
     }
-    celdaDocumentos.append(documentos);
     nuevas.append(fila);
   }
   filas.replaceChildren(nuevas);

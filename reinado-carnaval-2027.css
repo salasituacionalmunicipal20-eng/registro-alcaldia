@@ -169,7 +169,7 @@ button:disabled { opacity: .6; cursor: default; }
 .titulo-resultados { justify-content: space-between; margin-bottom: .6rem; }
 .acciones-exportar { margin-top: 0; }
 #estado-pdf:empty { display: none; }
-.documentos-candidata { display: flex; gap: .4rem; align-items: center; white-space: nowrap; }
+.ficha-candidata { display: block; margin-top: .35rem; white-space: nowrap; }
 .filtros { margin-block: .6rem 1rem; }
 .tabla { overflow: auto; border: 1px solid var(--borde); border-radius: .6rem; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
