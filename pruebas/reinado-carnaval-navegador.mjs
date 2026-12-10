@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {dirname, join} from 'node:path';
 import {chromium} from 'playwright';
 import {NODO} from '../reinado-carnaval-datos.mjs';
 
@@ -38,11 +40,15 @@ const firebase = `
     return () => clearInterval(tarea);
   }
 `;
-const tipos = {html:'text/html',css:'text/css',mjs:'application/javascript',svg:'image/svg+xml',png:'image/png'};
+const tipos = {html:'text/html',css:'text/css',js:'application/javascript',mjs:'application/javascript',svg:'image/svg+xml',png:'image/png'};
+const require = createRequire(import.meta.url);
+const jspdf = join(dirname(require.resolve('jspdf')), 'jspdf.umd.min.js');
 const browser = await chromium.launch({channel:'chrome', headless:true});
 try {
   const contexto = await browser.newContext({viewport:{width:375,height:812}, colorScheme:'light'});
   const errores = [];
+  await contexto.route('https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js',
+    ruta => ruta.fulfill({contentType:'application/javascript', path:jspdf}));
   await contexto.route(origen + '/**', async request => {
     const url = new URL(request.request().url());
     if (url.pathname === '/datos-de-prueba') {
@@ -116,6 +122,31 @@ try {
   assert.match(csv, /"Representante Álvarez";"99999102"/);
   assert.match(csv, /instagram\.com\/candidata\.prueba/);
   assert.doesNotMatch(csv, /data:image|_9j_/);
+  const carpetaPdf = process.env.REINADO_PDF_PRUEBA_DIR;
+  if (carpetaPdf) await mkdir(carpetaPdf, {recursive:true});
+  const probarPdf = async (nombreBoton, nombreArchivo) => {
+    await tablero.getByRole('button', {name:nombreBoton, exact:true}).click();
+    const dialogo = tablero.getByRole('dialog', {name:'Vista previa del PDF'});
+    await dialogo.waitFor({timeout:8000}).catch(async error => {
+      throw new Error(await tablero.locator('#estado-pdf').textContent() || error.message);
+    });
+    const descargar = dialogo.getByRole('link', {name:'Descargar PDF'});
+    const enlace = await descargar.getAttribute('href');
+    assert(enlace?.startsWith('blob:'));
+    assert.equal(await dialogo.getByRole('link', {name:'Abrir para imprimir'}).getAttribute('href'), enlace);
+    const evento = tablero.waitForEvent('download');
+    await descargar.click();
+    const pdf = await evento;
+    assert.match(pdf.suggestedFilename(), nombreArchivo);
+    const bytes = await readFile(await pdf.path());
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    assert.equal([...bytes.toString('latin1').matchAll(/\/Type \/Page\b/g)].length, 1);
+    if (carpetaPdf) await pdf.saveAs(join(carpetaPdf, pdf.suggestedFilename()));
+    await dialogo.getByRole('button', {name:'Cerrar', exact:true}).click();
+    assert.equal(await dialogo.isVisible(), false);
+  };
+  await probarPdf('Resumen PDF', /reinado-carnaval-2027-resumen-.*\.pdf$/);
+  await probarPdf('Ficha PDF de Candidata Álvarez', /reinado-carnaval-2027-ficha-id-de-prueba\.pdf$/);
   await tablero.setViewportSize({width:1366,height:900});
   await tablero.emulateMedia({colorScheme:'dark'});
   assert(await tablero.getByRole('img',{name:'Código QR del formulario público de inscripción'})
@@ -126,7 +157,7 @@ try {
   await tablero.getByRole('button', {name:'Abrir inscripciones',exact:true}).click();
   await publico.getByRole('button', {name:'Enviar inscripción'}).waitFor();
   assert.deepEqual(errores, []);
-  console.log('Navegador verificado: móvil y escritorio, edad, alta, actualización en vivo, filtros, CSV, QR y cierre.');
+  console.log('Navegador verificado: móvil y escritorio, inscripción, filtros, PDF carta de una página, CSV, QR y cierre.');
 } finally {
   await browser.close();
 }

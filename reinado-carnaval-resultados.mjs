@@ -9,6 +9,12 @@ const apertura = ref(db, `${NODO}/abierta`);
 const dialogoFoto = $('dialogo-foto');
 const foto = $('foto-inscrita');
 const estadoFoto = $('estado-foto');
+const resumenPdf = $('exportar-pdf');
+const estadoPdf = $('estado-pdf');
+const dialogoPdf = $('dialogo-pdf');
+const vistaPdf = $('vista-pdf');
+const descargarPdf = $('descargar-pdf');
+const imprimirPdf = $('imprimir-pdf');
 let registros = [];
 let visibles = [];
 let conectado = false;
@@ -16,6 +22,63 @@ let cargado = false;
 let abierta = null;
 let guardandoEstado = false;
 let consultaFoto = 0;
+let generandoPdf = false;
+let urlPdf = '';
+
+async function fotoRegistrada(id) {
+  const datos = (await get(ref(db, `${NODO}/fotos/${id}`))).val();
+  return urlFoto(datos);
+}
+
+async function prepararPdf(registro = null, boton = resumenPdf) {
+  if (!cargado || panel.hidden || generandoPdf) return;
+  generandoPdf = true;
+  boton.disabled = true;
+  estadoPdf.textContent = 'Preparando el PDF…';
+  try {
+    const JsPDF = globalThis.jspdf?.jsPDF;
+    if (!JsPDF) throw new Error('No se cargó el generador de PDF. Recarga la página y vuelve a intentarlo.');
+    const {crearFichaReinadoPDF, crearResumenReinadoPDF} = await import('./reinado-carnaval-pdf.mjs?v=20261210-pdf');
+    let doc;
+    let nombre;
+    if (registro) {
+      const imagen = registro.tiene_foto ? await fotoRegistrada(registro.id).catch(() => {
+        throw new Error('No se pudo cargar la foto para la ficha. Verifica la conexión y vuelve a intentarlo.');
+      }) : '';
+      doc = crearFichaReinadoPDF(JsPDF, registro, imagen);
+      nombre = `reinado-carnaval-2027-ficha-${registro.id}.pdf`;
+    } else {
+      const filtro = $('filtro');
+      doc = crearResumenReinadoPDF(JsPDF, {registros, visibles, abierto: abierta, filtro: {
+        comunidad: filtro.value ? filtro.selectedOptions[0]?.text : '',
+        busqueda: Boolean($('buscar').value.trim()),
+      }});
+      nombre = `reinado-carnaval-2027-resumen-${diaMunicipal()}.pdf`;
+    }
+    if (panel.hidden) return;
+    urlPdf = URL.createObjectURL(doc.output('blob'));
+    descargarPdf.href = urlPdf;
+    descargarPdf.download = nombre;
+    imprimirPdf.href = urlPdf;
+    vistaPdf.src = urlPdf;
+    estadoPdf.textContent = '';
+    dialogoPdf.showModal();
+  } catch (error) {
+    if (!panel.hidden) estadoPdf.textContent = error.message || 'No se pudo preparar el PDF.';
+  } finally {
+    generandoPdf = false;
+    boton.disabled = panel.hidden;
+  }
+}
+
+resumenPdf.addEventListener('click', () => prepararPdf());
+dialogoPdf.addEventListener('close', () => {
+  vistaPdf.removeAttribute('src');
+  descargarPdf.removeAttribute('href');
+  imprimirPdf.removeAttribute('href');
+  if (urlPdf) URL.revokeObjectURL(urlPdf);
+  urlPdf = '';
+});
 
 async function verFoto(id) {
   const indice = ++consultaFoto;
@@ -23,9 +86,9 @@ async function verFoto(id) {
   estadoFoto.textContent = 'Cargando la foto…';
   dialogoFoto.showModal();
   try {
-    const datos = (await get(ref(db, `${NODO}/fotos/${id}`))).val();
+    const imagen = await fotoRegistrada(id);
     if (indice !== consultaFoto) return;
-    foto.src = urlFoto(datos);
+    foto.src = imagen;
     foto.hidden = false;
     estadoFoto.textContent = '';
   } catch {
@@ -65,6 +128,7 @@ function pintar() {
   visibles = filtrar(registros, $('buscar').value, select.value);
   $('contador').textContent = `${visibles.length} de ${registros.length} inscripciones`;
   $('exportar').disabled = !visibles.length;
+  resumenPdf.disabled = !cargado || generandoPdf;
   const filas = $('filas');
   if (!visibles.length) {
     const fila = document.createElement('tr');
@@ -79,17 +143,29 @@ function pintar() {
   for (const registro of visibles) {
     const fila = document.createElement('tr');
     for (const valor of columnas(registro)) fila.insertCell().textContent = valor;
-    const celdaFoto = fila.insertCell();
+    const celdaDocumentos = fila.insertCell();
+    const documentos = document.createElement('div');
+    documentos.className = 'documentos-candidata';
+    const ficha = document.createElement('button');
+    ficha.type = 'button';
+    ficha.textContent = 'Ficha PDF';
+    ficha.setAttribute('aria-label', 'Ficha PDF de ' + registro.candidata.nombre);
+    ficha.addEventListener('click', () => prepararPdf(registro, ficha));
+    documentos.append(ficha);
     if (registro.tiene_foto) {
       const boton = document.createElement('button');
       boton.type = 'button';
       boton.textContent = 'Ver foto';
       boton.setAttribute('aria-label', 'Ver foto de ' + registro.candidata.nombre);
       boton.addEventListener('click', () => verFoto(registro.id));
-      celdaFoto.append(boton);
+      documentos.append(boton);
     } else {
-      celdaFoto.textContent = 'Sin foto';
+      const sinFoto = document.createElement('span');
+      sinFoto.className = 'nota';
+      sinFoto.textContent = 'Sin foto';
+      documentos.append(sinFoto);
     }
+    celdaDocumentos.append(documentos);
     nuevas.append(fila);
   }
   filas.replaceChildren(nuevas);
@@ -135,10 +211,12 @@ $('exportar').addEventListener('click', () => {
 function sinAcceso(texto) {
   panel.hidden = true;
   if (dialogoFoto.open) dialogoFoto.close();
+  if (dialogoPdf.open) dialogoPdf.close();
   registros = [];
   visibles = [];
   $('filas').replaceChildren();
   $('exportar').disabled = true;
+  resumenPdf.disabled = true;
   estado.textContent = texto;
   estado.classList.add('error');
 }

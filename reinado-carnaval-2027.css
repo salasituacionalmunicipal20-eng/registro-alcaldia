@@ -167,6 +167,9 @@ button:disabled { opacity: .6; cursor: default; }
 #compartir-estado:empty { display: none; }
 .qr { display: block; background: #fff; border: 1px solid var(--borde); border-radius: .5rem; }
 .titulo-resultados { justify-content: space-between; margin-bottom: .6rem; }
+.acciones-exportar { margin-top: 0; }
+#estado-pdf:empty { display: none; }
+.documentos-candidata { display: flex; gap: .4rem; align-items: center; white-space: nowrap; }
 .filtros { margin-block: .6rem 1rem; }
 .tabla { overflow: auto; border: 1px solid var(--borde); border-radius: .6rem; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -188,6 +191,24 @@ tr:last-child td { border-bottom: 0; }
 }
 .dialogo-foto::backdrop { background: #11091cc9; }
 .dialogo-foto img { display: block; max-width: 100%; max-height: 60vh; margin: .7rem auto; border-radius: .5rem; }
+.dialogo-pdf {
+  width: min(94vw, 860px);
+  max-height: 93vh;
+  color: var(--tinta);
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-radius: .9rem;
+  padding: 1rem;
+}
+.dialogo-pdf::backdrop { background: #11091cc9; }
+.dialogo-pdf iframe {
+  display: block;
+  width: 100%;
+  height: min(68vh, 760px);
+  margin-top: .75rem;
+  border: 1px solid var(--borde);
+  border-radius: .5rem;
+}
 @media (max-width: 520px) {
   .campos { grid-template-columns: minmax(0, 1fr); }
   .compartir { align-items: flex-start; flex-wrap: wrap; }

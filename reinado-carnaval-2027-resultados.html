@@ -7,8 +7,9 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Resultados del Reinado de Carnaval 2027 | Sala Situacional</title>
   <link rel="stylesheet" href="sala-estilo.css?v=20261207">
-  <link rel="stylesheet" href="reinado-carnaval-2027.css?v=20261207-foto">
-  <script type="module" src="reinado-carnaval-resultados.mjs?v=20261207-perfil"></script>
+  <link rel="stylesheet" href="reinado-carnaval-2027.css?v=20261210-pdf">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js"></script>
+  <script type="module" src="reinado-carnaval-resultados.mjs?v=20261210-pdf"></script>
 </head>
 <body>
   <header class="cabecera">
@@ -46,8 +47,12 @@
       <section class="resultados" aria-labelledby="titulo-resultados">
         <div class="titulo-resultados">
           <div><h2 id="titulo-resultados">Candidatas inscritas</h2><p id="contador" class="nota" role="status"></p></div>
-          <button id="exportar" type="button" disabled>Descargar CSV</button>
+          <div class="acciones acciones-exportar">
+            <button id="exportar-pdf" class="principal" type="button" disabled>Resumen PDF</button>
+            <button id="exportar" type="button" disabled>Descargar CSV</button>
+          </div>
         </div>
+        <p id="estado-pdf" class="nota" role="status"></p>
         <div class="campos filtros">
           <label>Buscar<input id="buscar" type="search" placeholder="Nombre, cédula o teléfono"></label>
           <div class="etiqueta">
@@ -57,7 +62,7 @@
         </div>
         <div class="tabla" tabindex="0" role="region" aria-label="Tabla de candidatas y sus representantes">
           <table>
-            <thead><tr><th scope="col">Candidata</th><th scope="col">Cédula</th><th scope="col">Teléfono</th><th scope="col">Nacimiento</th><th scope="col">Edad</th><th scope="col">Comunidad</th><th scope="col">Representante</th><th scope="col">Cédula del representante</th><th scope="col">Teléfono del representante</th><th scope="col">Fecha de inscripción</th><th scope="col">Redes sociales</th><th scope="col">Foto</th></tr></thead>
+            <thead><tr><th scope="col">Candidata</th><th scope="col">Cédula</th><th scope="col">Teléfono</th><th scope="col">Nacimiento</th><th scope="col">Edad</th><th scope="col">Comunidad</th><th scope="col">Representante</th><th scope="col">Cédula del representante</th><th scope="col">Teléfono del representante</th><th scope="col">Fecha de inscripción</th><th scope="col">Redes sociales</th><th scope="col">Documentos</th></tr></thead>
             <tbody id="filas"></tbody>
           </table>
         </div>
@@ -67,6 +72,15 @@
         <p id="estado-foto" class="nota" role="status"></p>
         <img id="foto-inscrita" alt="Foto de la candidata" hidden>
         <form method="dialog"><button type="submit">Cerrar foto</button></form>
+      </dialog>
+      <dialog id="dialogo-pdf" class="dialogo-pdf" aria-labelledby="titulo-pdf">
+        <h2 id="titulo-pdf">Vista previa del PDF</h2>
+        <div class="acciones">
+          <a id="descargar-pdf" class="boton principal" download>Descargar PDF</a>
+          <a id="imprimir-pdf" class="boton" target="_blank" rel="noopener">Abrir para imprimir</a>
+          <form method="dialog"><button type="submit">Cerrar</button></form>
+        </div>
+        <iframe id="vista-pdf" title="Vista previa del PDF de una página"></iframe>
       </dialog>
     </div>
   </main>
