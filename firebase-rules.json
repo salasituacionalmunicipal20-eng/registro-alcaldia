@@ -216,7 +216,7 @@
       ".write": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin') && newData.exists()",
       "traslados": {
         "$id": {
-          ".write": "auth != null && root.child('operadores').child(auth.uid).child('rol').val() === 'operador' && root.child('operadores').child(auth.uid).child('cambio_obligatorio').val() !== true && !data.exists() && newData.exists() && !newData.hasChild('recepcion') && newData.child('usuario').val() === auth.uid",
+          ".write": "!data.exists() && newData.exists() && !newData.hasChild('recepcion') && (auth == null ? newData.child('usuario').val() === 'enlace-publico' : root.child('operadores').child(auth.uid).child('rol').val() === 'operador' && root.child('operadores').child(auth.uid).child('cambio_obligatorio').val() !== true && newData.child('usuario').val() === auth.uid)",
           ".validate": "$id.matches(/^-[A-Za-z0-9_-]{19}$/) && newData.hasChildren(['transporte','salida','carga','usuario','registrado_en']) && (!data.hasChild('recepcion') || newData.hasChild('recepcion'))",
           "transporte": {
             ".validate": "newData.hasChildren(['chofer','documento','telefono','placa','vehiculo','dueno','telefono_dueno'])",
@@ -249,7 +249,7 @@
             ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000 && (!data.exists() || newData.val() === data.val())"
           },
           "usuario": {
-            ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
+            ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === (auth == null ? 'enlace-publico' : auth.uid))"
           },
           "registrado_en": {
             ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : (newData.val() >= now - 60000 && newData.val() <= now + 60000))"

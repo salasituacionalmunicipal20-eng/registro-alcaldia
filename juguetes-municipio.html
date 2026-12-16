@@ -74,9 +74,21 @@
       <section id="vista-traslados" class="panel vista" hidden>
         <div class="titulo-panel">
           <div><h2>Traslados de Los Teques</h2><p>Revisa la carga y confirma las cantidades recibidas en el PSUV.</p></div>
-          <a class="secundario enlace-juguetes" href="juguetes-traslados.html">Abrir enlace de despacho</a>
+        </div>
+        <div class="compartir-despacho">
+          <img src="juguetes-traslados-qr.png" width="132" height="132" alt="Código QR del formulario de despacho de Los Teques">
+          <div>
+            <h3>Formulario de despacho</h3>
+            <p class="nota">Comparte el enlace o el QR con la persona encargada en Los Teques.</p>
+            <button id="copiar-despacho" class="secundario" type="button">Copiar enlace</button>
+            <label id="enlace-despacho-manual" hidden>Enlace de despacho
+              <input id="enlace-despacho" type="url" readonly value="https://salasituacional.alcaldiadecharallave.com/juguetes-traslados.html">
+            </label>
+            <p id="mensaje-copia-despacho" class="nota" role="status"></p>
+          </div>
         </div>
         <p id="mensaje-traslados" role="status"></p>
+        <p id="estado-despachos" class="nota estado-despachos" hidden></p>
         <div id="lista-traslados" class="traslados-lista"></div>
       </section>
     </div>

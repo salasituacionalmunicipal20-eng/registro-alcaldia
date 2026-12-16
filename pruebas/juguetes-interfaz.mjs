@@ -8,7 +8,7 @@ const raiz=path.resolve(import.meta.dirname,'..');
 const servidor=http.createServer((req,res)=>{
   const p=path.resolve(raiz,'.'+new URL(req.url,'http://localhost').pathname);
   if(!p.startsWith(raiz+path.sep)){res.writeHead(403).end();return;}
-  try {res.setHeader('Content-Type',p.endsWith('.mjs')?'text/javascript':p.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(p));}
+  try {res.setHeader('Content-Type',p.endsWith('.mjs')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':'text/html');res.end(fs.readFileSync(p));}
   catch {res.writeHead(404).end();}
 });
 await new Promise(r=>servidor.listen(0,'127.0.0.1',r));
@@ -17,7 +17,7 @@ let navegador;
 try {
   navegador=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
   for (const ancho of [1280,375]) {
-    const pagina=await navegador.newPage({viewport:{width:ancho,height:850}});
+    const pagina=await navegador.newPage({viewport:{width:ancho,height:850}, permissions:['clipboard-read','clipboard-write']});
     const errores=[];pagina.on('pageerror',e=>errores.push(e.message));
     await pagina.addInitScript(()=>{
       window.pruebaDB={
@@ -38,8 +38,10 @@ try {
       if(url.endsWith('firebase-app.js'))body='export const initializeApp=x=>x;';
       if(url.endsWith('firebase-auth.js'))body=`
         export const getAuth=()=>({});
-        export const onAuthStateChanged=(_,fn)=>fn(location.pathname.endsWith('/juguetes-traslados.html')?
-          {uid:'operador',email:'operador@alcaldia.com'}:{uid:'admin',email:'admin@alcaldia.com'});`;
+        export const onAuthStateChanged=(_,fn)=>{
+          if(location.pathname.endsWith('/juguetes-traslados.html'))throw Error('El despacho no debe consultar una sesión');
+          fn({uid:'admin',email:'admin@alcaldia.com'});
+        };`;
       if(url.endsWith('firebase-database.js'))body=`
         export const getDatabase=()=>({});
         export const ref=(_,p)=>p;
@@ -90,7 +92,13 @@ try {
     assert.match(await pagina.locator('#lista-entregas').innerText(),/Muñeca/);
     await pagina.locator('[data-vista=traslados]').click();
     assert.match(await pagina.locator('#lista-traslados').innerText(),/Todavía no hay/);
-    await pagina.getByRole('link',{name:'Abrir enlace de despacho'}).click();
+    const qr = pagina.getByRole('img',{name:/Código QR del formulario/});
+    assert.ok(await qr.evaluate(img => img.complete && img.naturalWidth > 0));
+    await pagina.getByRole('button',{name:'Copiar enlace'}).click();
+    await pagina.getByText('Enlace copiado.',{exact:true}).waitFor();
+    assert.equal(await pagina.evaluate(() => navigator.clipboard.readText()),'https://salasituacional.alcaldiadecharallave.com/juguetes-traslados.html');
+    await pagina.screenshot({path:'output/traslados-compartir-'+ancho+'.png',fullPage:true});
+    await pagina.goto(base+'/juguetes-traslados.html');
     await pagina.locator('#form-despacho:not([hidden])').waitFor();
     await pagina.keyboard.press('Tab');
     assert.equal(await pagina.locator('[name=chofer]').evaluate(input=>input===document.activeElement),true);
@@ -112,10 +120,12 @@ try {
     await confirmarSalida.click();
     await pagina.locator('#salida-guardada:not([hidden])').waitFor({timeout:10000});
     assert.match(await pagina.locator('#resumen-salida').innerText(),/AB123CD/);
+    assert.equal(await pagina.evaluate(()=>Object.values(window.pruebaDB.juguetes_municipio.traslados)[0].usuario),'enlace-publico');
     await pagina.goto(base+'/juguetes-municipio.html');
     await pagina.locator('#aplicacion:not([hidden])').waitFor();
     await pagina.locator('[data-vista=traslados]').click();
     assert.match(await pagina.locator('#lista-traslados summary').innerText(),/En tránsito.*AB123CD/);
+    assert.match(await pagina.locator('#estado-despachos').innerText(),/1 en tránsito · 0 recibidos/);
     assert.equal(await pagina.evaluate(()=>window.pruebaDB.juguetes_municipio.inventario['PE-1']),undefined);
     await pagina.locator('#lista-traslados summary').click();
     await pagina.getByRole('button',{name:'Marcar recibido en el PSUV'}).click();
@@ -129,13 +139,15 @@ try {
     await confirmarRecepcion.click();
     await pagina.locator('#dialogo-recepcion').waitFor({state:'hidden'});
     assert.match(await pagina.locator('#lista-traslados summary').innerText(),/Recibido en PSUV/);
+    assert.match(await pagina.locator('#lista-traslados summary').innerText(),/Con diferencias/);
+    assert.match(await pagina.locator('#estado-despachos').innerText(),/0 en tránsito · 1 recibido/);
     assert.equal(await pagina.locator('[data-recibir]').count(),0);
     assert.deepEqual(await pagina.evaluate(()=>{
       const i=window.pruebaDB.juguetes_municipio.inventario;
       return [i['MU-1'].caja,i['MU-1'].unidad,i['PE-1'].caja,i['PE-1'].unidad];
     }),[5,2,2,5]);
     assert.deepEqual(errores,[]);
-    console.log('Interfaz ficticia: movimientos, despacho por enlace y conteo de recepción correctos a '+ancho+' px.');
+    console.log('Interfaz ficticia: copia, QR, despacho sin sesión, estado y recepción verificados a '+ancho+' px.');
     await pagina.close();
   }
 } finally {if(navegador)await navegador.close();servidor.close();}

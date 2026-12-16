@@ -5,29 +5,54 @@ const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caracter =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter]);
 const folio = id => id.slice(-8);
 const cantidades = ({ cajas, unidades }) => `${cajas} cajas · ${unidades} unidades sueltas`;
+const distinta = (enviado, recibido) => enviado.cajas !== recibido.cajas || enviado.unidades !== recibido.unidades;
 
 export function gestionarTraslados(guardar) {
   const listado = $('lista-traslados');
   const dialogo = $('dialogo-recepcion');
   const formulario = $('form-recepcion');
   const boton = formulario.querySelector('[type=submit]');
+  const resumen = $('estado-despachos');
   let envios = {};
   let seleccionado;
+
+  $('copiar-despacho').addEventListener('click', async () => {
+    const enlace = $('enlace-despacho');
+    const manual = $('enlace-despacho-manual');
+    const mensaje = $('mensaje-copia-despacho');
+    try {
+      await navigator.clipboard.writeText(enlace.value);
+      manual.hidden = true;
+      mensaje.textContent = 'Enlace copiado.';
+    } catch {
+      manual.hidden = false;
+      enlace.focus();
+      enlace.select();
+      mensaje.textContent = 'Copia el enlace seleccionado.';
+    }
+  });
 
   function render(actual) {
     const abiertos = new Set([...listado.querySelectorAll('details[open]')].map(detalle => detalle.dataset.envio));
     envios = actual;
-    listado.innerHTML = Object.entries(envios).sort((a, b) => b[1].salida - a[1].salida).map(([id, envio]) => {
+    const ordenados = Object.entries(envios).sort((a, b) => b[1].salida - a[1].salida);
+    const recibidos = ordenados.filter(([, envio]) => envio.recepcion).length;
+    resumen.hidden = !ordenados.length;
+    resumen.textContent = `${ordenados.length} ${ordenados.length === 1 ? 'despacho' : 'despachos'} · ${ordenados.length - recibidos} en tránsito · ${recibidos} ${recibidos === 1 ? 'recibido' : 'recibidos'}`;
+    listado.innerHTML = ordenados.map(([id, envio]) => {
       const { transporte: t, recepcion, carga } = envio;
+      const conDiferencias = recepcion && Object.entries(carga).some(([clave, item]) => recepcion.carga?.[clave] && distinta(item, recepcion.carga[clave]));
       const filas = Object.entries(carga).map(([clave, item]) => {
         const recibido = recepcion?.carga?.[clave];
+        const diferencia = recibido && distinta(item, recibido) ? '<small class="diferencia-traslado">Diferencia registrada</small>' : '';
         return `<tr><td>${escapar(item.codigo)}<small>${escapar(item.descripcion)}</small></td>
-          <td>${escapar(cantidades(item))}</td><td>${recibido ? escapar(cantidades(recibido)) : 'Pendiente'}</td></tr>`;
+          <td>${escapar(cantidades(item))}</td><td>${recibido ? escapar(cantidades(recibido)) : 'Pendiente'}${diferencia}</td></tr>`;
       });
       return `<details class="traslado" data-envio="${escapar(id)}" ${abiertos.has(id) ? 'open' : ''}>
         <summary><span class="estado-traslado" data-recibido="${Boolean(recepcion)}">${recepcion ? 'Recibido en PSUV' : 'En tránsito'}</span>
-          · ${escapar(folio(id))} · Placa ${escapar(t.placa)} · ${escapar(cantidades(totalCarga(carga)))}</summary>
+          · ${escapar(folio(id))} · Placa ${escapar(t.placa)} · ${escapar(cantidades(totalCarga(carga)))} enviadas${conDiferencias ? ' · <span class="diferencia-traslado">Con diferencias</span>' : ''}</summary>
         <p><strong>Salida de Los Teques</strong> · ${escapar(mostrarFechaCaracas(envio.salida))}</p>
+        <p><strong>Registrado</strong> · ${escapar(mostrarFechaCaracas(envio.registrado_en))}${envio.usuario === 'enlace-publico' ? ' · Por enlace de despacho' : ''}</p>
         <p><strong>Chofer</strong> · ${escapar(t.chofer)} · Documento ${escapar(t.documento)} · ${escapar(t.telefono)}</p>
         <p><strong>Camión</strong> · ${escapar(t.vehiculo)} · Placa ${escapar(t.placa)}</p>
         <p><strong>Propietario</strong> · ${escapar(t.dueno)} · ${escapar(t.telefono_dueno)}</p>

@@ -38,7 +38,20 @@ try {
     carga: { '00': { codigo: 'MU1', descripcion: 'Muñeca', cajas: 3, unidades: 2 } },
   };
   const destino = 'juguetes_municipio/traslados/' + salidaId;
-  await assert.rejects(getDatabase(anonimo).ref(destino).set(traslado));
+  const publicoDB = getDatabase(anonimo);
+  const salidaPublica = '-1123456789ABCDEFGHI';
+  const referenciaPublica = publicoDB.ref('juguetes_municipio/traslados/' + salidaPublica);
+  const despachoPublico = { ...traslado, usuario: 'enlace-publico' };
+  await assert.rejects(publicoDB.ref(destino).set(traslado));
+  await assert.rejects(referenciaPublica.set({ ...despachoPublico, recepcion: { fecha, usuario: 'gestor' } }));
+  await assert.rejects(referenciaPublica.set({ ...despachoPublico, carga: { '00': { ...traslado.carga['00'], cajas: 0.5 } } }));
+  await referenciaPublica.set(despachoPublico);
+  await assert.rejects(referenciaPublica.once('value'));
+  await assert.rejects(publicoDB.ref('juguetes_municipio/traslados').once('value'));
+  await assert.rejects(referenciaPublica.set(despachoPublico));
+  await assert.rejects(referenciaPublica.remove());
+  await assert.rejects(referenciaPublica.child('recepcion').set({ fecha, usuario: 'gestor' }));
+  await assert.rejects(publicoDB.ref('juguetes_municipio/inventario/MU1/caja').set(500));
   await assert.rejects(getDatabase(operador).ref(destino).set({ ...traslado, usuario: 'gestor' }));
   await assert.rejects(getDatabase(operador).ref(destino).set({ ...traslado, carga: { '00': { ...traslado.carga['00'], cajas: -1 } } }));
   const operadorDB = getDatabase(operador);
@@ -50,12 +63,13 @@ try {
   assert.equal((await gestorDB.ref('juguetes_municipio/inventario/MU1/caja').once('value')).val(), 1);
   const recepcion = { fecha: Date.now(), usuario: 'gestor', receptor: 'Receptor de ensayo',
     notas: 'Una caja sin entregar.', carga: { '00': { cajas: 2, unidades: 2 } } };
-  const recibido = await gestorDB.ref('juguetes_municipio').transaction(actual => recibirTraslado(actual, salidaId, recepcion).estado);
+  const destinoPublico = 'juguetes_municipio/traslados/' + salidaPublica;
+  assert.equal((await gestorDB.ref(destinoPublico + '/usuario').once('value')).val(), 'enlace-publico');
+  const recibido = await gestorDB.ref('juguetes_municipio').transaction(actual => recibirTraslado(actual, salidaPublica, recepcion).estado);
   assert.equal(recibido.committed, true);
-  assert.equal((await gestorDB.ref(destino + '/recepcion/receptor').once('value')).val(), recepcion.receptor);
+  assert.equal((await gestorDB.ref(destinoPublico + '/recepcion/receptor').once('value')).val(), recepcion.receptor);
   assert.equal((await gestorDB.ref('juguetes_municipio/inventario/MU1/caja').once('value')).val(), 3);
-  const repetido = await gestorDB.ref('juguetes_municipio').transaction(actual => recibirTraslado(actual, salidaId, recepcion).estado);
+  const repetido = await gestorDB.ref('juguetes_municipio').transaction(actual => recibirTraslado(actual, salidaPublica, recepcion).estado);
   assert.equal(repetido.committed, false);
-  console.log('Traslados: el operador registra la salida sin poder leerla, modificarla ni recibirla. El administrador recibe una sola vez.');
-  console.log('Reglas: administrador permitido; acceso anónimo, operador y datos inválidos rechazados.');
+  console.log('Traslados: creación pública validada, datos de chofer de lectura privada e inventario protegido. El administrador recibe una sola vez.');
 } finally {await Promise.all([admin,operador,gestor,anonimo].map(deleteApp));}
