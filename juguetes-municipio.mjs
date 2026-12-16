@@ -2,7 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getDatabase, ref, get, onValue, push, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 import { edadEn, rangoEdad, registrarMovimiento } from './juguetes-core.mjs';
-import { recibirTraslado } from './juguetes-traslados-core.mjs';
+import { existenciasConTraslados, recibirTraslado } from './juguetes-traslados-core.mjs';
 import { gestionarTraslados } from './juguetes-recepcion.mjs';
 
 // Se reutiliza la configuración pública del cliente que usa la Sala Situacional.
@@ -88,8 +88,12 @@ function renderNinos() {
   return filtrados;
 }
 function renderInventario() {
-  const items = Object.entries(datos.inventario || {}).sort((a,b) => ordenar(a[0],b[0]));
-  $('lista-existencias').innerHTML = items.map(([codigo,x]) => '<tr><td>' + escape(codigo) + '</td><td>' + escape(x.descripcion) + '</td><td>' + escape(x.caja || 0) + '</td><td>' + escape(x.unidad || 0) + '</td></tr>').join('') || vacio(4, 'Aún no hay juguetes registrados.');
+  const items = existenciasConTraslados(datos).sort((a,b) => ordenar(a.codigo,b.codigo));
+  const cantidad = (disponibles, pendientes) => `<td><strong>${escape(disponibles + pendientes)}</strong>
+    <small>${escape(disponibles)} disponibles</small><small>${escape(pendientes)} en tránsito</small></td>`;
+  $('lista-existencias').innerHTML = items.map(x => `<tr><td>${escape(x.codigo)}</td><td>${escape(x.descripcion)}</td>
+    ${cantidad(x.cajas, x.cajasEnTransito)}${cantidad(x.unidades, x.unidadesEnTransito)}</tr>`).join('')
+    || vacio(4, 'Aún no hay juguetes registrados.');
 }
 function renderMovimientos() {
   const items = Object.values(datos.movimientos || {}).sort((a,b) => ordenar(b.fecha,a.fecha));

@@ -84,6 +84,28 @@ export function totalCarga(carga = {}) {
   }), { cajas: 0, unidades: 0 });
 }
 
+// Las recepciones ya forman parte del saldo físico. Solo se agrega la carga
+// pendiente, directamente del despacho guardado, sin escribir otro movimiento.
+export function existenciasConTraslados({ inventario = {}, traslados = {} } = {}) {
+  const existencias = new Map(Object.entries(inventario).map(([codigo, item]) => [codigo, {
+    codigo, descripcion: item.descripcion, cajas: item.caja || 0, unidades: item.unidad || 0,
+    cajasEnTransito: 0, unidadesEnTransito: 0,
+  }]));
+  for (const envio of Object.values(traslados)) {
+    if (envio.recepcion) continue;
+    for (const item of Object.values(envio.carga)) {
+      const fila = existencias.get(item.codigo) ?? {
+        codigo: item.codigo, descripcion: item.descripcion, cajas: 0, unidades: 0,
+        cajasEnTransito: 0, unidadesEnTransito: 0,
+      };
+      fila.cajasEnTransito += item.cajas;
+      fila.unidadesEnTransito += item.unidades;
+      existencias.set(item.codigo, fila);
+    }
+  }
+  return [...existencias.values()];
+}
+
 export function recibirTraslado(estado, id, recibido) {
   const envio = claveEnvio.test(id) && estado?.traslados?.[id];
   if (!envio) return { error: 'El envío no está disponible. Actualiza la lista.' };

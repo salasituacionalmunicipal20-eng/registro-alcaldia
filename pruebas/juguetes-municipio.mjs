@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { edadEn, rangoEdad, registrarMovimiento } from '../juguetes-core.mjs';
-import { fechaCaracasParaCampo, prepararTraslado, recibirTraslado } from '../juguetes-traslados-core.mjs';
+import { existenciasConTraslados, fechaCaracasParaCampo, prepararTraslado, recibirTraslado } from '../juguetes-traslados-core.mjs';
 const hoy = new Date(2026, 9, 27, 12);
 assert.equal(edadEn('2013-10-28', hoy), 12);
 assert.equal(edadEn('2013-10-27', hoy), 13);
@@ -40,6 +40,14 @@ const { envio } = prepararTraslado(datosCamion, lista, fecha);
 assert.equal(envio.salida, Date.parse('2026-12-16T15:00:00Z'));
 const id = '-0123456789ABCDEFGHI';
 const enTransito = { ...despues, traslados: { [id]: envio } };
+const existenciaDe = (estado, codigo) => existenciasConTraslados(estado).find(item => item.codigo === codigo);
+assert.deepEqual(existenciaDe(enTransito, 'PELOTA-1'), {
+  codigo: 'PELOTA-1', descripcion: 'Pelota', cajas: 0, unidades: 0, cajasEnTransito: 1, unidadesEnTransito: 5,
+});
+assert.equal(existenciaDe(enTransito, 'MUNECA-1').cajasEnTransito, Number(lista[0].cajas));
+assert.equal(existenciaDe(enTransito, 'MUNECA-1').cajas, 1);
+const otroEnvio = '-0123456789ABCDEFGHJ';
+assert.equal(existenciaDe({ ...enTransito, traslados: { [id]: envio, [otroEnvio]: envio } }, 'PELOTA-1').unidadesEnTransito, 10);
 const confirmado = { fecha, usuario: 'gestor', receptor: 'Receptor de ensayo', notas: '',
   carga: { '00': { cajas: 4, unidades: 2 }, '01': { cajas: 0, unidades: 5 } } };
 assert.match(recibirTraslado(enTransito, id, confirmado).error, /diferencia/);
@@ -49,6 +57,10 @@ assert.equal(enTransito.inventario['MUNECA-1'].caja, 1);
 assert.equal(salidaRecibida.inventario['MUNECA-1'].caja, 5);
 assert.equal(salidaRecibida.inventario['PELOTA-1'].unidad, 5);
 assert.equal(salidaRecibida.inventario['PELOTA-1'].caja, 0);
+assert.deepEqual(existenciaDe(salidaRecibida, 'PELOTA-1'), {
+  codigo: 'PELOTA-1', descripcion: 'Pelota', cajas: 0, unidades: 5, cajasEnTransito: 0, unidadesEnTransito: 0,
+});
+assert.equal(existenciaDe(salidaRecibida, 'MUNECA-1').cajasEnTransito, 0);
 assert.equal(salidaRecibida.traslados[id].recepcion.receptor, 'Receptor de ensayo');
 assert.equal(Object.values(salidaRecibida.movimientos).filter(m => m.traslado_id === id).length, 3);
 assert.match(recibirTraslado(salidaRecibida, id, confirmado).error, /ya fue recibido/);

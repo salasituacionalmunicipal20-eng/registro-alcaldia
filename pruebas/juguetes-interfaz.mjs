@@ -123,6 +123,16 @@ try {
     assert.equal(await pagina.evaluate(()=>Object.values(window.pruebaDB.juguetes_municipio.traslados)[0].usuario),'enlace-publico');
     await pagina.goto(base+'/juguetes-municipio.html');
     await pagina.locator('#aplicacion:not([hidden])').waitFor();
+    await pagina.locator('[data-vista=existencias]').click();
+    const pelotas = pagina.locator('#lista-existencias tr').filter({hasText:'PE-1'});
+    const cajasPelotas = pelotas.getByRole('cell').nth(2);
+    const unidadesPelotas = pelotas.getByRole('cell').nth(3);
+    assert.equal(await cajasPelotas.locator('strong').innerText(), '3');
+    assert.match(await cajasPelotas.innerText(), /0 disponibles\s+3 en tránsito/);
+    assert.equal(await unidadesPelotas.locator('strong').innerText(), '5');
+    assert.match(await unidadesPelotas.innerText(), /0 disponibles\s+5 en tránsito/);
+    assert.match(await pagina.locator('#lista-existencias tr').filter({hasText:'MU-1'}).getByRole('cell').nth(2).innerText(), /1 disponibles\s+4 en tránsito/);
+    assert.equal(await pagina.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
     await pagina.locator('[data-vista=traslados]').click();
     assert.match(await pagina.locator('#lista-traslados summary').innerText(),/En tránsito.*AB123CD/);
     assert.match(await pagina.locator('#estado-despachos').innerText(),/1 en tránsito · 0 recibidos/);
@@ -146,6 +156,11 @@ try {
       const i=window.pruebaDB.juguetes_municipio.inventario;
       return [i['MU-1'].caja,i['MU-1'].unidad,i['PE-1'].caja,i['PE-1'].unidad];
     }),[5,2,2,5]);
+    await pagina.locator('[data-vista=existencias]').click();
+    assert.equal(await cajasPelotas.locator('strong').innerText(), '2');
+    assert.match(await cajasPelotas.innerText(), /2 disponibles\s+0 en tránsito/);
+    assert.equal(await unidadesPelotas.locator('strong').innerText(), '5');
+    assert.match(await unidadesPelotas.innerText(), /5 disponibles\s+0 en tránsito/);
     assert.deepEqual(errores,[]);
     console.log('Interfaz ficticia: copia, QR, despacho sin sesión, estado y recepción verificados a '+ancho+' px.');
     await pagina.close();

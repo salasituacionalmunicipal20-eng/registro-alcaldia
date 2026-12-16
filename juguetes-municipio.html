@@ -63,8 +63,8 @@
         <h3>Movimientos registrados</h3><div class="tabla-contenedor"><table><thead><tr><th>Fecha y tipo</th><th>Juguete</th><th>Cantidad</th><th>Destino</th><th>Transporte</th></tr></thead><tbody id="lista-movimientos"></tbody></table></div>
       </section>
       <section id="vista-existencias" class="panel vista" hidden>
-        <div class="titulo-panel"><div><h2>Existencias disponibles</h2><p>Saldo de recepciones menos salidas, por código y presentación.</p></div></div>
-        <div class="tabla-contenedor"><table><thead><tr><th>Código</th><th>Descripción</th><th>Cajas</th><th>Unidades</th></tr></thead><tbody id="lista-existencias"></tbody></table></div>
+        <div class="titulo-panel"><div><h2>Inventario de juguetes</h2><p>Los despachos del enlace se suman al registrarse. Al confirmar la recepción en el PSUV, las cantidades recibidas quedan disponibles para entregar.</p></div></div>
+        <div class="tabla-contenedor"><table><thead><tr><th scope="col">Código</th><th scope="col">Descripción</th><th scope="col">Total de cajas</th><th scope="col">Total de unidades sueltas</th></tr></thead><tbody id="lista-existencias"></tbody></table></div>
       </section>
       <section id="vista-entregas" class="panel vista" hidden>
         <div class="titulo-panel"><div><h2>Entregas por comunidad</h2><p>Detalle de las salidas registradas para cada comunidad.</p></div><button id="descargar-entregas" class="secundario" type="button">Descargar entregas CSV</button></div>
@@ -102,7 +102,7 @@
       <label>Nombre completo de quien recibe<input name="receptor" required maxlength="120"></label>
       <div id="conteo-recepcion" class="renglones-traslado"></div>
       <label>Observaciones<textarea name="notas" maxlength="500" aria-describedby="ayuda-recepcion"></textarea></label>
-      <p id="ayuda-recepcion" class="nota">Si la carga difiere de lo enviado, anota el motivo. La confirmación registra la hora de Venezuela y actualiza las existencias.</p>
+      <p id="ayuda-recepcion" class="nota">La confirmación registra la hora de Venezuela y deja disponibles las cantidades recibidas. Si difieren de lo enviado, anota el motivo.</p>
       <p id="error-recepcion" class="mensaje-traslado" role="status"></p>
       <button class="principal" type="submit">Confirmar recepción</button>
     </form>
