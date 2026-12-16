@@ -214,6 +214,105 @@
     "juguetes_municipio": {
       ".read": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin')",
       ".write": "auth != null && (auth.token.email === 'carlos.admin@alcaldia.com' || root.child('operadores').child(auth.uid).child('rol').val() === 'admin') && newData.exists()",
+      "traslados": {
+        "$id": {
+          ".write": "auth != null && root.child('operadores').child(auth.uid).child('rol').val() === 'operador' && root.child('operadores').child(auth.uid).child('cambio_obligatorio').val() !== true && !data.exists() && newData.exists() && !newData.hasChild('recepcion') && newData.child('usuario').val() === auth.uid",
+          ".validate": "$id.matches(/^-[A-Za-z0-9_-]{19}$/) && newData.hasChildren(['transporte','salida','carga','usuario','registrado_en']) && (!data.hasChild('recepcion') || newData.hasChild('recepcion'))",
+          "transporte": {
+            ".validate": "newData.hasChildren(['chofer','documento','telefono','placa','vehiculo','dueno','telefono_dueno'])",
+            "chofer": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 120 && (!data.exists() || newData.val() === data.val())"
+            },
+            "documento": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{4,20}$/) && (!data.exists() || newData.val() === data.val())"
+            },
+            "telefono": {
+              ".validate": "newData.isString() && newData.val().matches(/^[+0-9() .-]{7,25}$/) && (!data.exists() || newData.val() === data.val())"
+            },
+            "placa": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9-]{3,15}$/) && (!data.exists() || newData.val() === data.val())"
+            },
+            "vehiculo": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 100 && (!data.exists() || newData.val() === data.val())"
+            },
+            "dueno": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 120 && (!data.exists() || newData.val() === data.val())"
+            },
+            "telefono_dueno": {
+              ".validate": "newData.isString() && newData.val().matches(/^[+0-9() .-]{7,25}$/) && (!data.exists() || newData.val() === data.val())"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          },
+          "salida": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000 && (!data.exists() || newData.val() === data.val())"
+          },
+          "usuario": {
+            ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
+          },
+          "registrado_en": {
+            ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : (newData.val() >= now - 60000 && newData.val() <= now + 60000))"
+          },
+          "carga": {
+            ".validate": "newData.hasChild('00')",
+            "$linea": {
+              ".validate": "$linea.matches(/^[0-4][0-9]$/) && newData.hasChildren(['codigo','descripcion','cajas','unidades']) && newData.child('cajas').val() + newData.child('unidades').val() > 0",
+              "codigo": {
+                ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9_-]{1,40}$/) && (!data.exists() || newData.val() === data.val())"
+              },
+              "descripcion": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 150 && (!data.exists() || newData.val() === data.val())"
+              },
+              "cajas": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && (!data.exists() || newData.val() === data.val())"
+              },
+              "unidades": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && (!data.exists() || newData.val() === data.val())"
+              },
+              "$otro": {
+                ".validate": false
+              }
+            }
+          },
+          "recepcion": {
+            ".validate": "data.parent().exists() && newData.hasChildren(['fecha','usuario','receptor','notas','carga'])",
+            "fecha": {
+              ".validate": "newData.isNumber() && newData.val() >= newData.parent().parent().child('salida').val() && newData.val() <= now + 300000 && (!data.exists() || newData.val() === data.val())"
+            },
+            "usuario": {
+              ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
+            },
+            "receptor": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 120 && (!data.exists() || newData.val() === data.val())"
+            },
+            "notas": {
+              ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 500 && (!data.exists() || newData.val() === data.val())"
+            },
+            "carga": {
+              ".validate": "newData.hasChild('00')",
+              "$linea": {
+                ".validate": "$linea.matches(/^[0-4][0-9]$/) && newData.hasChildren(['cajas','unidades']) && newData.parent().parent().parent().child('carga').child($linea).exists()",
+                "cajas": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && (!data.exists() || newData.val() === data.val())"
+                },
+                "unidades": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && (!data.exists() || newData.val() === data.val())"
+                },
+                "$otro": {
+                  ".validate": false
+                }
+              }
+            },
+            "$otro": {
+              ".validate": false
+            }
+          },
+          "$otro": {
+            ".validate": false
+          }
+        }
+      },
       "inventario": {
         "$codigo": {
           ".validate": "$codigo.matches(/^[A-Z0-9_-]{1,40}$/) && newData.hasChildren(['descripcion', 'caja', 'unidad'])",

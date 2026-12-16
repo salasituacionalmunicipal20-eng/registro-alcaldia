@@ -2,6 +2,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getDatabase, ref, get, onValue, push, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 import { edadEn, rangoEdad, registrarMovimiento } from './juguetes-core.mjs';
+import { recibirTraslado } from './juguetes-traslados-core.mjs';
+import { gestionarTraslados } from './juguetes-recepcion.mjs';
 
 // Se reutiliza la configuración pública del cliente que usa la Sala Situacional.
 const htmlConfig = await fetch('admin.html', { cache: 'no-cache' }).then(r => {
@@ -102,7 +104,17 @@ function renderMovimientos() {
   $('lista-entregas').innerHTML = resumen.map(x => '<tr><td>' + escape(x.comuna) + '<small>' + escape(x.comunidad) + '</small></td><td>' + escape(x.codigo) + '<small>' + escape(x.descripcion) + '</small></td><td>' + escape(x.cantidad) + ' ' + escape(x.presentacion) + (x.cantidad === 1 ? '' : 's') + '</td></tr>').join('') || vacio(3, 'No hay entregas para esta selección.');
   return resumen;
 }
-function render() { renderNinos(); renderInventario(); renderMovimientos(); }
+const traslados = gestionarTraslados(async (id, recepcion) => {
+  let error;
+  const resultado = await runTransaction(ref(db, 'juguetes_municipio'), actual => {
+    const cambio = recibirTraslado(actual, id, { ...recepcion, usuario: usuario.uid });
+    error = cambio.error;
+    return cambio.estado;
+  }, { applyLocally: false });
+  if (!resultado.committed) throw new Error(error || 'No se pudo guardar la recepción.');
+});
+
+function render() { renderNinos(); renderInventario(); renderMovimientos(); traslados.render(datos.traslados || {}); }
 
 document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('[data-vista]').forEach(x => x.classList.toggle('activa', x === b));

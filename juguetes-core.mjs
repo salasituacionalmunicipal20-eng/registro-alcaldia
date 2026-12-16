@@ -17,23 +17,35 @@ export function rangoEdad(edad) {
 }
 
 export function registrarMovimiento(estado, movimiento) {
+  return registrarMovimientos(estado, [movimiento]);
+}
+
+// Aplica todo el lote en una copia. Los saldos originales se conservan si falla un renglón.
+export function registrarMovimientos(estado, movimientos) {
+  const next = structuredClone(estado || {});
+  next.movimientos ||= {};
+  next.inventario ||= {};
+  for (const movimiento of movimientos) {
+    const error = aplicarMovimiento(next, movimiento);
+    if (error) return { error };
+  }
+  return { estado: next };
+}
+
+function aplicarMovimiento(next, movimiento) {
   const m = movimiento;
   if (!m || !/^[A-Z0-9_-]{1,40}$/.test(m.codigo || '') || !m.descripcion?.trim() ||
       !['recepcion', 'salida'].includes(m.tipo) || !['caja', 'unidad'].includes(m.presentacion) ||
       !Number.isSafeInteger(m.cantidad) || m.cantidad < 1 || m.cantidad > 1000000 ||
       !m.id || !m.fecha || !m.usuario || !m.responsable?.trim() || !m.telefono_responsable?.trim() ||
       !m.dueno?.trim() || !m.telefono_dueno?.trim() ||
-      (m.tipo === 'salida' && (!m.comuna?.trim() || !m.comunidad?.trim()))) return { error: 'Completa todos los campos obligatorios.' };
-  const next = structuredClone(estado || {});
-  next.movimientos ||= {};
-  next.inventario ||= {};
-  if (next.movimientos[m.id]) return { error: 'Este movimiento ya fue registrado.' };
+      (m.tipo === 'salida' && (!m.comuna?.trim() || !m.comunidad?.trim()))) return 'Completa todos los campos obligatorios.';
+  if (next.movimientos[m.id]) return 'Este movimiento ya fue registrado.';
   const actual = next.inventario[m.codigo] || { descripcion: m.descripcion, caja: 0, unidad: 0 };
   if (actual.descripcion.trim().toLocaleUpperCase('es') !== m.descripcion.trim().toLocaleUpperCase('es'))
-    return { error: 'Ese código ya pertenece a otro juguete. Comprueba la descripción.' };
+    return 'Ese código ya pertenece a otro juguete. Comprueba la descripción.';
   const saldo = Number(actual[m.presentacion] || 0) + (m.tipo === 'recepcion' ? m.cantidad : -m.cantidad);
-  if (saldo < 0) return { error: 'La salida supera la existencia disponible para esa presentación.' };
+  if (saldo < 0) return 'La salida supera la existencia disponible para esa presentación.';
   next.inventario[m.codigo] = { ...actual, [m.presentacion]: saldo };
   next.movimientos[m.id] = m;
-  return { estado: next };
 }

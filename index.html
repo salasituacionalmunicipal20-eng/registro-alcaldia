@@ -156,10 +156,11 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const database = getDatabase(app);
+        const irATraslados = new URLSearchParams(location.search).get('destino') === 'traslados-juguetes';
 
         async function dirigirUsuario(user) {
             if (user.email === "carlos.admin@alcaldia.com") {
-                window.location.href = "admin.html";
+                window.location.href = irATraslados ? "juguetes-traslados.html" : "admin.html";
             } else {
                 const dbRef = ref(database);
                 // Lectores de formularios de Google: van en su propia lista (no son
@@ -179,6 +180,8 @@
                         // REGLA DE ORO APLICADA: Ahora verifica PRIMERO si debe cambiar la clave
                         if (userData.cambio_obligatorio) {
                             window.location.href = "password.html";
+                        } else if (irATraslados && ["admin", "operador"].includes(userData.rol)) {
+                            window.location.href = "juguetes-traslados.html";
                         } else if (userData.rol === "admin") {
                             window.location.href = "admin.html";
                         } else {

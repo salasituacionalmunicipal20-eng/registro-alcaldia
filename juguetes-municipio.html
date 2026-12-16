@@ -6,6 +6,7 @@
   <title>Juguetes del Municipio · Sala Situacional</title>
   <link rel="stylesheet" href="juguetes-municipio.css">
     <link rel="stylesheet" href="sala-paneles.css?v=20261208-paleta2">
+  <link rel="stylesheet" href="juguetes-traslados.css">
 </head>
 <body class="sala-vista" data-sala="comunidad">
   <header class="sala-cabecera-panel cabecera"><div class="cabecera-interior"><div><span class="institucion">ALCALDÍA DE CRISTÓBAL ROJAS · SALA SITUACIONAL</span><h1>Juguetes del Municipio</h1><p>Planificación y distribución por comunidad</p></div><a class="volver" href="admin.html">← Volver al panel</a></div></header>
@@ -23,6 +24,7 @@
         <button type="button" data-vista="movimientos">Recepción y salida</button>
         <button type="button" data-vista="existencias">Existencias</button>
         <button type="button" data-vista="entregas">Entregas por comunidad</button>
+        <button type="button" data-vista="traslados">Traslados de Los Teques</button>
       </nav>
       <section id="vista-ninos" class="panel vista">
         <div class="titulo-panel"><div><h2>Niños registrados</h2><p>Edades calculadas a la fecha de consulta. Los registros con fecha desconocida se revisan aparte.</p></div><button id="descargar" class="secundario" type="button">Descargar lista CSV</button></div>
@@ -69,8 +71,30 @@
         <div class="filtros"><label>Comuna<select id="e-comuna"><option value="">Todas</option></select></label><label>Comunidad<select id="e-comunidad"><option value="">Todas</option></select></label></div>
         <div class="tabla-contenedor"><table><thead><tr><th>Comuna y comunidad</th><th>Código y juguete</th><th>Entregado</th></tr></thead><tbody id="lista-entregas"></tbody></table></div>
       </section>
+      <section id="vista-traslados" class="panel vista" hidden>
+        <div class="titulo-panel">
+          <div><h2>Traslados de Los Teques</h2><p>Revisa la carga y confirma las cantidades recibidas en el PSUV.</p></div>
+          <a class="secundario enlace-juguetes" href="juguetes-traslados.html">Abrir enlace de despacho</a>
+        </div>
+        <p id="mensaje-traslados" role="status"></p>
+        <div id="lista-traslados" class="traslados-lista"></div>
+      </section>
     </div>
   </main>
+  <dialog id="dialogo-recepcion" aria-labelledby="titulo-recepcion">
+    <form id="form-recepcion">
+      <div class="dialogo-cabecera">
+        <div><h2 id="titulo-recepcion">Recibir en el PSUV</h2><p id="resumen-recepcion"></p></div>
+        <button id="cerrar-recepcion" class="cerrar" type="button" aria-label="Cerrar recepción">×</button>
+      </div>
+      <label>Nombre completo de quien recibe<input name="receptor" required maxlength="120"></label>
+      <div id="conteo-recepcion" class="renglones-traslado"></div>
+      <label>Observaciones<textarea name="notas" maxlength="500" aria-describedby="ayuda-recepcion"></textarea></label>
+      <p id="ayuda-recepcion" class="nota">Si la carga difiere de lo enviado, anota el motivo. La confirmación registra la hora de Venezuela y actualiza las existencias.</p>
+      <p id="error-recepcion" class="mensaje-traslado" role="status"></p>
+      <button class="principal" type="submit">Confirmar recepción</button>
+    </form>
+  </dialog>
   <dialog id="dialogo-regalo"><form id="form-regalo"><div class="dialogo-cabecera"><div><span class="institucion">PLANIFICACIÓN</span><h2>Regalo previsto</h2><p id="nombre-regalo"></p></div><button type="button" id="cerrar-regalo" class="cerrar" aria-label="Cerrar">×</button></div><label>Cantidad de juguetes a recibir<input name="cantidad" type="number" min="0" max="1000" step="1" required></label><label>Tipo o descripción del regalo<input name="descripcion" maxlength="200" placeholder="Ej. Muñeca"></label><p class="nota">Es una asignación prevista; no registra una entrega ni descuenta existencias.</p><p id="mensaje-regalo" role="status"></p><button class="principal" type="submit">Guardar asignación</button></form></dialog>
   <script type="module" src="juguetes-municipio.mjs"></script>
 </body>

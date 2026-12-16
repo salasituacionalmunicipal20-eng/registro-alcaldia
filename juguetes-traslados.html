@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Registrar salida de juguetes de Los Teques · Sala Situacional</title>
+  <link rel="stylesheet" href="juguetes-municipio.css">
+  <link rel="stylesheet" href="sala-paneles.css?v=20261208-paleta2">
+  <link rel="stylesheet" href="juguetes-traslados.css">
+</head>
+<body class="sala-vista" data-sala="comunidad">
+  <header class="sala-cabecera-panel cabecera">
+    <div class="cabecera-interior">
+      <div><span class="institucion">ALCALDÍA DE CRISTÓBAL ROJAS · SALA SITUACIONAL</span>
+        <h1>Salida de juguetes de Los Teques</h1><p>Destino: Sala Situacional en el PSUV</p></div>
+    </div>
+  </header>
+  <main class="despacho-juguetes">
+    <p id="estado" class="aviso" role="status">Comprobando tu acceso…</p>
+    <p id="iniciar" hidden><a class="principal enlace-juguetes" href="index.html?destino=traslados-juguetes">Iniciar sesión para registrar una salida</a></p>
+    <form id="form-despacho" hidden>
+      <section class="panel" aria-labelledby="titulo-transporte">
+        <div class="titulo-panel"><div><h2 id="titulo-transporte">Chofer y camión</h2><p>Completa los datos del transporte antes de registrar la carga.</p></div></div>
+        <div class="campos">
+          <label class="ancho">Nombre completo del chofer<input name="chofer" autocomplete="off" required maxlength="120"></label>
+          <label>Documento de identidad<input name="documento" autocomplete="off" required maxlength="24" placeholder="Ej. V12345678"></label>
+          <label>Teléfono del chofer<input name="telefono" type="tel" autocomplete="off" required maxlength="25"></label>
+          <label>Placa del camión<input name="placa" autocomplete="off" required maxlength="15" autocapitalize="characters"></label>
+          <label class="ancho">Marca, modelo y color del camión<input name="vehiculo" required maxlength="100"></label>
+          <label class="ancho">Propietario del camión<input name="dueno" autocomplete="off" required maxlength="120"></label>
+          <label>Teléfono del propietario<input name="telefono_dueno" type="tel" autocomplete="off" required maxlength="25"></label>
+          <label class="ancho">Fecha y hora de salida de Los Teques<input name="salida" type="datetime-local" required></label>
+        </div>
+        <div class="acciones-traslado">
+          <button type="button" class="secundario" id="copiar-chofer">El propietario es el chofer</button>
+          <button type="button" class="secundario" id="hora-actual">Poner hora actual</button>
+          <span class="nota">Horario de Venezuela</span>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="titulo-carga">
+        <div class="titulo-panel"><div><h2 id="titulo-carga">Inventario del camión</h2><p>Agrega un renglón por código de juguete. Las cajas y las unidades sueltas se cuentan por separado.</p></div></div>
+        <div id="carga" class="renglones-traslado"></div>
+        <div class="acciones-traslado">
+          <button type="button" class="secundario" id="agregar-juguete">Agregar otro juguete</button>
+          <output id="totales-carga" aria-live="polite">0 cajas · 0 unidades sueltas</output>
+        </div>
+        <p id="mensaje-despacho" role="status" class="mensaje-traslado"></p>
+        <button type="submit" class="principal">Registrar salida</button>
+      </section>
+    </form>
+    <section id="salida-guardada" class="panel" hidden tabindex="-1">
+      <h2>Salida registrada</h2>
+      <p id="resumen-salida"></p>
+      <p>La carga quedó en tránsito hasta que el equipo del PSUV confirme la recepción.</p>
+      <button type="button" id="otra-salida" class="secundario">Registrar otro camión</button>
+    </section>
+    <template id="renglon-juguete">
+      <fieldset class="renglon-traslado">
+        <legend></legend>
+        <div class="campos carga-juguete">
+          <label>Código<input name="codigo" required maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" autocapitalize="characters" title="Usa letras, números, guion o guion bajo"></label>
+          <label>Descripción<input name="descripcion" required maxlength="150"></label>
+          <label>Cajas<input name="cajas" type="number" min="0" max="10000000" step="1" value="0" inputmode="numeric" required></label>
+          <label>Unidades sueltas<input name="unidades" type="number" min="0" max="10000000" step="1" value="0" inputmode="numeric" required></label>
+          <button type="button" class="secundario quitar-juguete">Quitar</button>
+        </div>
+      </fieldset>
+    </template>
+  </main>
+  <script type="module" src="juguetes-traslados.mjs"></script>
+</body>
+</html>

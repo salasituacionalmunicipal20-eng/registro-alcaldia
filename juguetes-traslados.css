@@ -1,0 +1,34 @@
+.despacho-juguetes { max-width: 1160px; }
+.despacho-juguetes form { display: grid; gap: 20px; }
+.despacho-juguetes [hidden], #vista-traslados [hidden] { display: none; }
+.enlace-juguetes { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.acciones-traslado { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.acciones-traslado button, .quitar-juguete { min-height: 44px; }
+.renglones-traslado { display: grid; gap: 14px; }
+.renglon-traslado { border: 1px solid #dce5ef; border-radius: 8px; margin: 0; padding: 8px 12px 12px; min-inline-size: 0; }
+.renglon-traslado legend { font-weight: 700; padding: 0 5px; }
+.carga-juguete { grid-template-columns: 1fr 2fr minmax(85px,.62fr) minmax(105px,.72fr) auto; }
+.mensaje-traslado { color: #8c3027; overflow-wrap: anywhere; }
+.mensaje-traslado:empty { display: none; }
+.traslados-lista { display: grid; gap: 12px; }
+.traslado { border: 1px solid #dce5ef; border-radius: 8px; padding: 12px 14px; }
+.traslado summary { cursor: pointer; padding: 7px 0; font-weight: 700; overflow-wrap: anywhere; }
+.traslado summary:focus-visible { outline: 3px solid #368ed0; outline-offset: 3px; }
+.traslado p { margin: 9px 0; overflow-wrap: anywhere; }
+.estado-traslado { font-size: .83rem; font-weight: 700; }
+.estado-traslado[data-recibido="true"] { color: #146242; }
+.estado-traslado[data-recibido="false"] { color: #754912; }
+.tabla-traslado table { min-width: 410px; }
+#dialogo-recepcion { width: min(730px, calc(100% - 26px)); max-height: 89dvh; overflow: auto; }
+#dialogo-recepcion h3 { margin: 0; overflow-wrap: anywhere; }
+#dialogo-recepcion textarea { min-height: 64px; resize: vertical; font: inherit; padding: 9px; border: 1px solid #b9c8d5; border-radius: 7px; }
+.recepcion-linea { grid-template-columns: 1fr 1fr; }
+@media (max-width: 760px) {
+  .carga-juguete { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .renglon-traslado { padding: 8px; }
+}
+@media (max-width: 470px) {
+  .despacho-juguetes .campos:not(.carga-juguete) { grid-template-columns: minmax(0,1fr); }
+  .despacho-juguetes .ancho { grid-column: auto; }
+  .despacho-juguetes input, #dialogo-recepcion input, #dialogo-recepcion textarea { font-size: 1rem; }
+}
